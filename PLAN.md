@@ -35,7 +35,7 @@ Rules are enforced as each phase is built. Phase 5 attacks them and does not add
 ## Hardest parts
 
 1. **The order gate.** It must hold against vague replies, hostile text, replays, edits after the preview and simultaneous calls.
-2. **Intents the data cannot satisfy.** Ten or more of the 40 need an honest "not available" with a safe alternative. See EVALUATION.md.
+2. **Intents the data cannot satisfy.** Eleven of the 40 need an honest "not available" with a safe alternative. See EVALUATION.md.
 3. **Edits such as "swap the paneer for something less spicy".** These need the right cart item, retained constraints and a fresh preview.
 4. **MCP compatibility.** The protocol changed in July 2026, so both client generations must be tested.
 
@@ -50,7 +50,7 @@ No further dataset files are needed.
 
 ## Phase 1 report
 
-**Built.** Schema of 20 tables, a reversible migration, the import pipeline with a repeatable `make seed`, a generated import report, configuration, container files and seven documents.
+**Built.** Schema of 19 tables, a reversible migration, the import pipeline with a repeatable `make seed`, a generated import report, configuration, container files and seven documents.
 
 **Checks.** 38 of 38 tests pass on PostgreSQL 16. Lint, formatting and strict type checks pass.
 
