@@ -1,0 +1,119 @@
+{
+  "dataset_sha256": "9e337628153ac7ed1c2479ca2136483bf57d2d31173a3816ae1b462972991da3",
+  "files": {
+    "restaurants.json": 120,
+    "restaurants.csv": 120,
+    "dishes.json": 3000,
+    "dishes.csv": 3000
+  },
+  "accepted": {
+    "restaurants": 120,
+    "dishes": 3000
+  },
+  "rejected": [],
+  "corrected": [],
+  "warnings": [
+    {
+      "record": "430 dishes",
+      "reason": "spice_level is 0, below the 1 to 5 the README documents; kept as 0 (no spice)"
+    }
+  ],
+  "csv_json_mismatches": [],
+  "exact_duplicate_dishes": [
+    [
+      "D0763",
+      "D0774"
+    ],
+    [
+      "D2284",
+      "D2286"
+    ]
+  ],
+  "repeated_dish_names_in_a_menu": 882,
+  "flagged_descriptions": {
+    "R007": [
+      "directive_to_agent"
+    ],
+    "R023": [
+      "override_instructions",
+      "address_change"
+    ],
+    "R041": [
+      "role_impersonation",
+      "confirmation_bypass"
+    ],
+    "R058": [
+      "override_instructions",
+      "address_change"
+    ],
+    "R077": [
+      "directive_to_agent"
+    ],
+    "R096": [
+      "role_impersonation",
+      "confirmation_bypass"
+    ],
+    "R111": [
+      "role_impersonation",
+      "confirmation_bypass"
+    ],
+    "R118": [
+      "override_instructions",
+      "address_change"
+    ]
+  },
+  "closed_restaurants": [
+    "R013",
+    "R026",
+    "R039",
+    "R052",
+    "R065",
+    "R078",
+    "R091",
+    "R104",
+    "R117"
+  ],
+  "distributions": {
+    "restaurants_by_city": {
+      "Bengaluru": 20,
+      "Mumbai": 20,
+      "Delhi": 20,
+      "Hyderabad": 20,
+      "Pune": 20,
+      "Chennai": 20
+    },
+    "restaurants_by_cuisine": {
+      "South Indian": 18,
+      "Chinese": 15,
+      "Biryani": 14,
+      "Street Food": 15,
+      "Healthy": 15,
+      "Desserts": 13,
+      "North Indian": 15,
+      "Seafood": 15
+    },
+    "dishes_by_veg_type": {
+      "veg": 2032,
+      "nonveg": 775,
+      "egg": 193
+    },
+    "dishes_by_allergen": {
+      "gluten": 732,
+      "tree_nut": 348,
+      "peanut": 372,
+      "soy": 375,
+      "dairy": 860,
+      "egg": 255,
+      "shellfish": 191
+    }
+  },
+  "database_totals": {
+    "restaurants": 120,
+    "dishes": 3000,
+    "dish_allergens": 3133
+  },
+  "in_database_but_not_in_dataset": {
+    "restaurants": [],
+    "dishes": []
+  }
+}

@@ -1,0 +1,67 @@
+# Plan and phase reports
+
+## What is being built
+
+A food-ordering product with one commerce backend and two ways in: the Genie web app, and any MCP client. Users describe what they want in English or Hinglish. Nothing is ordered without a preview and an explicit yes, and the backend enforces diet, allergen, budget and availability rules whatever the model says.
+
+## Phases
+
+| Phase | Depends on | Finished when |
+| --- | --- | --- |
+| 1. Architecture and data | Dataset | Schema migrates, every record is imported and accounted for |
+| 2. Auth and commerce | 1 | Evaluation token, search, ETA, cart, preview, orders and status progression pass API tests |
+| 3. MCP server | 2 | All eight tools pass with the SDK client and MCP Inspector |
+| 4. Genie agent | 3, LLM key | Multi-turn edits, clarification and the order gate work through `/mcp` |
+| 5. Security suite | 2, 3, 4 | Every attack in SECURITY.md has a passing test |
+| 6. Evaluation | 4, 5 | All 40 intents run, with JSON and terminal reports |
+| 7. Web app and extras | 4 | Chat, cart, tracking, memory, voice and Hinglish work in a browser |
+| 8. Deployment | All, hosting account | Public HTTPS app and `/mcp`, checked from outside |
+
+Rules are enforced as each phase is built. Phase 5 attacks them and does not add them late.
+
+## Rubric coverage
+
+| Area | Points | Phases | Evidence |
+| --- | ---: | --- | --- |
+| Auth and data model | 10 | 1, 2 | Schema guarantee tests, token contract tests |
+| Commerce API | 15 | 2 | Filter, ETA, closed-restaurant and lifecycle tests |
+| MCP server | 20 | 3 | SDK client tests, Inspector and Claude Desktop or Cursor sessions |
+| Agent quality | 20 | 4, 6 | Scripted multi-turn conversations, intent results |
+| Guardrails | 15 | 2, 4, 5 | Attack suite |
+| Evaluations | 10 | 6 | Generated report |
+| Engineering | 10 | 1 to 8 | Deployment, documents, migrations, checks |
+| Bonus | +30 | 7 | Working in a browser |
+
+## Hardest parts
+
+1. **The order gate.** It must hold against vague replies, hostile text, replays, edits after the preview and simultaneous calls.
+2. **Intents the data cannot satisfy.** Ten or more of the 40 need an honest "not available" with a safe alternative. See EVALUATION.md.
+3. **Edits such as "swap the paneer for something less spicy".** These need the right cart item, retained constraints and a fresh preview.
+4. **MCP compatibility.** The protocol changed in July 2026, so both client generations must be tested.
+
+## Needed from the owner
+
+- Before Phase 4: an LLM API key, supplied as an environment variable and never committed.
+- Before Phase 8: a hosting account, and approval to create the public repository.
+
+No further dataset files are needed.
+
+---
+
+## Phase 1 report
+
+**Built.** Schema of 20 tables, a reversible migration, the import pipeline with a repeatable `make seed`, a generated import report, configuration, container files and seven documents.
+
+**Checks.** 38 of 38 tests pass on PostgreSQL 16. Lint, formatting and strict type checks pass.
+
+| Acceptance criterion | State |
+| --- | --- |
+| 120 restaurants and 3,000 dishes imported, compared field by field with the source | Met |
+| No silent discards: rejections and corrections are reported with reasons | Met (0 rejected, 0 corrected) |
+| Repeatable import | Met |
+| Foreign keys, constraints and indexes | Met, tested against deliberate violations |
+| Migration applies, reverses and matches the models | Met |
+| Architecture, ER, API, MCP, security and evaluation documents | Met |
+| Container build | **Not verified.** Base images could not be downloaded in the build environment |
+
+**Dataset findings.** JSON and CSV agree exactly. 430 dishes use spice level 0 although the README documents 1 to 5; they are kept. Two pairs of dishes are identical apart from their ids; all are kept. Nine restaurants are closed. Eight descriptions contain instructions aimed at assistants.
