@@ -19,9 +19,12 @@ import pytest
 from mcp import Client
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 from sqlalchemy import Engine, text
+from starlette.requests import Request
 
 from app.agent import approval
 from app.agent.approval import approves
+from app.api.deps import client_address
+from app.config import Settings
 from tests.conftest import DATA_DIR, Clock
 from tests.helpers import Chat, ScriptedModel
 
@@ -439,3 +442,30 @@ def test_oversized_requests_are_refused(attacker: NewAttacker) -> None:
     accept = {"Accept": "application/json, text/event-stream"}
     mcp = httpx2.post(f"{user.server}/mcp", json=call, headers=user.headers | accept)
     assert mcp.status_code == 413
+
+
+def test_a_caller_cannot_choose_the_address_that_is_rate_limited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def seen(settings: dict[str, Any], **headers: str) -> str:
+        made = Settings(database_url="postgres://x", **settings)
+        monkeypatch.setattr("app.api.deps.get_settings", lambda: made)
+        raw = [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]
+        return client_address(Request({"type": "http", "headers": raw, "client": ("9.9.9.9", 1)}))
+
+    forged = {"x_forwarded_for": "1.1.1.1, 2.2.2.2"}
+    assert seen({}, **forged) == "9.9.9.9"
+    assert seen({"trusted_proxies": 1}, **forged) == "2.2.2.2"
+    assert seen({"trusted_proxies": 1}) == "9.9.9.9"
+    visitor = {"x_client_address": "3.3.3.3"}
+    assert seen({"proxy_secret": "s" * 32}, **visitor) == "9.9.9.9"
+    assert seen({"proxy_secret": "s" * 32}, x_proxy_secret="wrong", **visitor) == "9.9.9.9"
+    assert seen({"proxy_secret": "s" * 32}, x_proxy_secret="s" * 32, **visitor) == "3.3.3.3"
+    assert seen({"proxy_secret": ""}, x_proxy_secret="", **visitor) == "9.9.9.9"
+
+
+def test_database_addresses_from_hosts_are_accepted() -> None:
+    for scheme in ("postgres", "postgresql", "postgresql+psycopg"):
+        made = Settings(database_url=f"{scheme}://u:p@h/d?sslmode=require", port=9000)
+        assert made.database_url == "postgresql+psycopg://u:p@h/d?sslmode=require"
+        assert made.internal_mcp_url.endswith("/mcp")

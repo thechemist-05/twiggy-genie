@@ -1,3 +1,4 @@
+import secrets
 import threading
 import time
 from collections import deque
@@ -10,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app import clock
+from app.config import get_settings
 from app.db import transaction
 from app.errors import DomainError, ErrorCode
 from app.services.accounts import Principal, authenticate
@@ -75,9 +77,23 @@ class RateLimiter:
 limiter = RateLimiter()
 
 
+def client_address(request: Request) -> str:
+    """Who is calling. A caller can write any X-Forwarded-For, so only the entries added by our own
+    proxies count: the last ones."""
+    settings = get_settings()
+    given = request.headers.get("x-proxy-secret", "")
+    if settings.proxy_secret and secrets.compare_digest(
+        given.encode(), settings.proxy_secret.get_secret_value().encode()
+    ):
+        return request.headers.get("x-client-address", "unknown")
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    if 0 < settings.trusted_proxies <= len(hops):
+        return hops[-settings.trusted_proxies]
+    return request.client.host if request.client else "unknown"
+
+
 def rate_limit(name: str, limit: Callable[[], int]) -> Callable[[Request], None]:
     def dependency(request: Request) -> None:
-        client = request.client.host if request.client else "unknown"
-        limiter.check(f"{name}:{client}", limit())
+        limiter.check(f"{name}:{client_address(request)}", limit())
 
     return dependency

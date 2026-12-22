@@ -57,7 +57,7 @@ def readyz(session: SessionDep) -> dict[str, str]:
 
 def configured_provider() -> Provider | None:
     settings = get_settings()
-    if settings.gemini_api_key is None:
+    if not settings.gemini_api_key:  # unset or empty
         return None
     return GeminiProvider(
         settings.gemini_api_key.get_secret_value(),

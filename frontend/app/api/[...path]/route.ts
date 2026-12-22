@@ -20,13 +20,22 @@ function sameSite(request: NextRequest): boolean {
   return origin !== null && URL.canParse(origin) && new URL(origin).host === host;
 }
 
+/** The entry added by the host's own proxy. Earlier entries can be written by the visitor. */
+function visitor(request: NextRequest): string | undefined {
+  const hops = request.headers.get("x-forwarded-for")?.split(",") ?? [];
+  return hops.at(-Number(process.env.TRUSTED_PROXIES ?? 1))?.trim();
+}
+
 async function handle(request: NextRequest): Promise<Response> {
   const { pathname, search } = request.nextUrl;
   const headers = new Headers({ accept: request.headers.get("accept") ?? "*/*" });
   const type = request.headers.get("content-type");
   if (type) headers.set("content-type", type);
-  const client = request.headers.get("x-forwarded-for");
-  if (client) headers.set("x-forwarded-for", client);
+  const client = visitor(request);
+  if (client && process.env.PROXY_SECRET) {
+    headers.set("x-client-address", client); // for the backend's rate limits
+    headers.set("x-proxy-secret", process.env.PROXY_SECRET);
+  }
 
   const given = request.headers.get("authorization"); // API clients send their own token
   const cookie = request.cookies.get(COOKIE)?.value;

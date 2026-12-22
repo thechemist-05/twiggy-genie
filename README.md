@@ -13,7 +13,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 5 | Security test suite | Complete |
 | 6 | Evaluation framework | Built and tested. The full scored run has not been made yet |
 | 7 | Web app, voice, Hinglish, tracking | Built and tested in Chrome. Real speech and live weather not yet checked |
-| 8 | Deployment | Not started |
+| 8 | Deployment | Packaging ready and tested without Docker. Not deployed |
 
 The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP Inspector, see [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md).
 
@@ -63,6 +63,7 @@ curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-ty
 - [API_DOCUMENTATION.md](API_DOCUMENTATION.md): REST contract
 - [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md): connecting clients, tools, errors
 - [SECURITY.md](SECURITY.md): threats and controls
+- [DEPLOYMENT.md](DEPLOYMENT.md): settings, containers, checks after deploying
 - [EVALUATION.md](EVALUATION.md): how the sample intents will be scored
 - [reports/IMPORT_REPORT.md](reports/IMPORT_REPORT.md): result of the last import
 
