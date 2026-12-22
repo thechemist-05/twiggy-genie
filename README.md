@@ -13,7 +13,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 5 | Security test suite | Complete |
 | 6 | Evaluation framework | Built and tested. The full scored run has not been made yet |
 | 7 | Web app, voice, Hinglish, tracking | Built and tested in Chrome. Real speech and live weather not yet checked |
-| 8 | Deployment | Packaging ready and tested without Docker. Not deployed |
+| 8 | Deployment | On hold at the owner's request. Packaging ready and tested without Docker. Nothing is deployed |
 
 The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP Inspector, see [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md).
 
