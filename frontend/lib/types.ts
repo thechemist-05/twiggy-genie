@@ -1,0 +1,199 @@
+/** The parts of the backend's responses that the pages use. See API_DOCUMENTATION.md. */
+
+export const CITIES = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"] as const;
+export const CUISINES = [
+  "Biryani",
+  "Chinese",
+  "Desserts",
+  "Healthy",
+  "North Indian",
+  "Seafood",
+  "South Indian",
+  "Street Food",
+] as const;
+export const DIETS = [
+  ["veg", "Vegetarian"],
+  ["jain", "Jain"],
+  ["eggetarian", "Eggetarian"],
+  ["nonveg", "Non-vegetarian"],
+] as const;
+export const ALLERGENS = [
+  ["dairy", "Dairy"],
+  ["egg", "Egg"],
+  ["gluten", "Gluten"],
+  ["peanut", "Peanut"],
+  ["shellfish", "Shellfish"],
+  ["soy", "Soy"],
+  ["tree_nut", "Tree nuts"],
+] as const;
+
+export type Diet = (typeof DIETS)[number][0];
+export type VegType = "veg" | "egg" | "nonveg";
+
+export interface Address {
+  id: string;
+  label: string;
+  line1: string;
+  city: string;
+  location_approximate: boolean;
+  is_default: boolean;
+}
+
+export interface Profile {
+  email: string | null;
+  name: string | null;
+  city: string;
+  diet: Diet;
+  allergens: string[];
+  unverifiable_allergens: string[];
+  default_budget: number | null;
+  addresses: Address[];
+}
+
+export interface Dish {
+  dish_id: string;
+  restaurant_id: string;
+  name: string;
+  price: number;
+  veg_type: VegType;
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: string[];
+  allergens_known: boolean;
+  prep_minutes: number;
+  rating: number;
+  available: boolean;
+}
+
+export interface MatchingDish extends Dish {
+  eta_minutes: number;
+}
+
+export interface MenuDish extends Dish {
+  suitable_for_you: boolean;
+  conflicts: { code: string; message: string }[];
+}
+
+export interface Restaurant {
+  restaurant_id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  rating: number;
+  open_hours: string;
+  accepting_orders: boolean;
+  closed_reason: string | null;
+  distance_km: number;
+}
+
+export interface RestaurantMatch extends Restaurant {
+  matching_dish_count: number;
+  dishes: MatchingDish[];
+}
+
+export interface SearchResult {
+  city: string;
+  total_restaurants: number;
+  restaurants: RestaurantMatch[];
+  notes: string[];
+}
+
+export interface Menu {
+  restaurant: Restaurant;
+  dishes: MenuDish[];
+}
+
+export interface Notice {
+  code: string;
+  message: string;
+}
+
+export interface CartLine {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  veg_type: VegType;
+  spice_level: number;
+}
+
+export interface Cart {
+  restaurant: Restaurant | null;
+  items: CartLine[];
+  subtotal: number;
+  charges: { label: string; amount: number }[];
+  total: number;
+  eta_minutes: number | null;
+  warnings: Notice[];
+}
+
+export interface Preview extends Cart {
+  restaurant: Restaurant;
+  eta_minutes: number;
+  delivery_address: { label: string; line1: string; city: string; location_approximate: boolean };
+  allergens_avoided: string[];
+  needs_second_confirmation: boolean;
+  confirmation_id: string;
+  expires_at: string;
+}
+
+export const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
+export type Status = (typeof STAGES)[number] | "CANCELLED";
+
+export interface Order {
+  order_id: string;
+  status: Status;
+  restaurant_id: string;
+  restaurant_name: string;
+  items: { dish_id: string; name: string; unit_price: number; quantity: number }[];
+  total: number;
+  delivery_address: { label: string; line1: string; city: string };
+  placed_at: string;
+  eta_minutes: number;
+  estimated_delivery_at: string | null;
+  can_cancel: boolean;
+  history: { status: Status; at: string }[];
+}
+
+export interface Usual {
+  restaurant_id: string;
+  restaurant_name: string;
+  items: { dish_id: string; name: string; quantity: number; price: number }[];
+  times_ordered: number;
+  last_ordered_at: string;
+  edited: boolean;
+  problems: string[];
+}
+
+export interface Memory {
+  enabled: boolean;
+  usuals: Usual[];
+}
+
+export interface Suggestions {
+  period: string;
+  city: string;
+  weather: { temperature_c: number; kind: "rain" | "hot" | "cold" | null; source: string } | null;
+  dishes: (MatchingDish & { restaurant_name: string; cuisine: string })[];
+}
+
+export interface ToolActivity {
+  id: number;
+  name: string;
+  label: string;
+  status: "running" | "done" | "failed";
+  summary?: string;
+}
+
+export interface Conversation {
+  conversation_id: string;
+  awaiting_approval_of: number | null;
+  messages: {
+    message_id: number;
+    role: "user" | "assistant";
+    text: string;
+    at: string;
+    tools: ToolActivity[];
+  }[];
+}

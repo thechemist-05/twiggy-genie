@@ -93,8 +93,10 @@ class MovableClock:
 
 
 @contextmanager
-def application(provider: Provider, moving: MovableClock) -> Iterator[str]:
-    """The whole application on a real port, with its own database."""
+def application(
+    provider: Provider, moving: MovableClock, port: int = 0, **environment: str
+) -> Iterator[str]:
+    """The whole application on a real port, with its own database. Also used by browser tests."""
     base = make_url(get_settings().database_url)
     name = f"twiggy_eval_{uuid.uuid4().hex[:8]}"
     admin = create_engine(base, isolation_level="AUTOCOMMIT")
@@ -102,10 +104,11 @@ def application(provider: Provider, moving: MovableClock) -> Iterator[str]:
         conn.execute(text(f'CREATE DATABASE "{name}"'))
     url = base.set(database=name).render_as_string(hide_password=False)
     with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
         port = probe.getsockname()[1]
     os.environ |= {"DATABASE_URL": url, "INTERNAL_MCP_URL": f"http://127.0.0.1:{port}/mcp",
-                   "ORDER_STATUS_ENABLED": "false", "WEATHER_URL": ""}  # fmt: skip
+                   "ORDER_STATUS_ENABLED": "false", "WEATHER_URL": "", **environment}  # fmt: skip
     get_settings.cache_clear()
     db.get_engine.cache_clear()
     original, clock.utc_now = clock.utc_now, moving.now

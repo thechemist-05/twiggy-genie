@@ -411,6 +411,7 @@ class MessageView(BaseModel):
 
 class ConversationSummary(BaseModel):
     conversation_id: uuid.UUID
+    title: str  # how the user opened it
     updated_at: datetime
 
 

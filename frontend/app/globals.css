@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #f4f7f2;
+  --color-card: #ffffff;
+  --color-ink: #15251c;
+  --color-soft: #536459;
+  --color-line: #d5dfd4;
+  --color-leaf: #1c5a3c;
+  --color-leaf-deep: #123f2a;
+  --color-leaf-tint: #e2eee3;
+  --color-turmeric: #f3b61f;
+  --color-turmeric-tint: #fdf1cf;
+  --color-chilli: #b92e1c;
+  --color-chilli-tint: #fbe7e2;
+  --font-display: var(--font-bricolage), sans-serif;
+  --font-sans: var(--font-mukta), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-page);
+    color: var(--color-ink);
+  }
+  body {
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-turmeric);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .button,
+  .button-main,
+  .button-plain {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold transition-colors disabled:opacity-50;
+  }
+  .button-main {
+    @apply bg-leaf text-white hover:bg-leaf-deep;
+  }
+  .button-plain {
+    @apply border border-line bg-card text-ink hover:border-leaf;
+  }
+  .field {
+    @apply block min-h-11 w-full rounded-lg border border-line bg-card px-3 placeholder:text-soft;
+  }
+  /* A printed menu: name, dots, price. */
+  .leader {
+    @apply mx-2 min-w-4 flex-1 translate-y-[-0.35em] border-b-2 border-dotted border-line;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

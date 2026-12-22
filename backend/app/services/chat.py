@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import textwrap
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -233,8 +234,12 @@ class ChatService:
 
 def list_conversations(session: Session, who: Principal) -> list[ConversationSummary]:
     return [
-        ConversationSummary(conversation_id=c.id, updated_at=c.updated_at)
-        for c in conversations.recent(session, who.user_id, 20)
+        ConversationSummary(
+            conversation_id=c.id,
+            title=textwrap.shorten(opening, 60, placeholder="…") or "New chat",
+            updated_at=c.updated_at,
+        )
+        for c, opening in conversations.recent(session, who.user_id, 20)
     ]
 
 
