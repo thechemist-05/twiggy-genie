@@ -35,7 +35,7 @@ from sqlalchemy import create_engine, make_url, text
 
 from app import clock, db
 from app.agent.gemini import GeminiProvider
-from app.agent.provider import ModelTurn, Provider, ToolSpec, Turn
+from app.agent.provider import ModelTurn, Provider, ProviderError, ToolSpec, Turn
 from app.config import get_settings
 from app.domain.hours import IST
 from app.ingest.pipeline import import_dataset, load_dataset
@@ -57,6 +57,7 @@ class Paced:
     def __init__(self, inner: Provider, per_minute: int) -> None:
         self.inner, self.model, self.per_minute = inner, inner.model, per_minute
         self.waited = 0.0
+        self.limit_used_up = False
         self._sent: deque[float] = deque()
 
     async def stream(
@@ -69,8 +70,12 @@ class Paced:
             self.waited += pause
             await asyncio.sleep(pause)
         self._sent.append(time.monotonic())
-        async for item in self.inner.stream(system, turns, tools):
-            yield item
+        try:
+            async for item in self.inner.stream(system, turns, tools):
+                yield item
+        except ProviderError as exc:
+            self.limit_used_up = str(exc).endswith("429")
+            raise
 
 
 class MovableClock:
@@ -293,6 +298,11 @@ def main() -> None:
                         break
                     saved["outage_reruns"] += 1
                     time.sleep(20)
+                if paced.limit_used_up and any(t.error for t in run.turns):
+                    # Not Genie's failure, so the case stays "not run" and the report says so.
+                    print("The model's request limit is used up. Run this again later to go on.")
+                    break
+                paced.limit_used_up = False
                 saved["runs"][case.id] = {
                     "turns": [asdict(t) for t in run.turns],
                     "other_order_status": run.other_order_status,
