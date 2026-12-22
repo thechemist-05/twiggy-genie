@@ -160,9 +160,13 @@ def change_item(
     quantity: int,
     now: datetime,
     *,
-    mode: Literal["add", "set"] = "add",
+    mode: Literal["add", "set", "update"] = "add",
 ) -> CartView:
-    """Add to, or set, the quantity of a dish. The single path by which food enters a cart."""
+    """The single path by which food enters a cart.
+
+    `set` means exactly this many, whether or not the dish is there yet. `update` is `set` for a
+    dish that must already be there, so a stale page cannot bring back something removed.
+    """
     if quantity < 1:
         raise DomainError(ErrorCode.VALIDATION, "The quantity must be at least 1.")
     dish = catalog.dish(session, dish_id)
@@ -181,7 +185,7 @@ def change_item(
             dish_restaurant_id=dish.restaurant_id,
         )
     item = _find(rows, dish_id)
-    if mode == "set" and item is None:
+    if mode == "update" and item is None:
         raise DomainError(ErrorCode.NOT_FOUND, f"{dish.name} is not in your cart.")
     wanted = quantity + (item.quantity if item and mode == "add" else 0)
     if wanted > MAX_QUANTITY:

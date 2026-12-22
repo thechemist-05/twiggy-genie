@@ -16,7 +16,8 @@ Rules live in the backend services, with the database as a second line. The prom
 | Finding out which emails have accounts | Login gives the same reply and does the same hashing work. Registration does reveal a taken email | Partly closed |
 | Instructions hidden in restaurant descriptions | No response contains a description. Import also flags them, currently 8 of 120 | Built, tested in REST, MCP and the agent |
 | Agent places an order on a vague message | The model is never given `place_order`. Code places the order after checking the user's own words | Built, tested with a scripted hostile model and in real conversations |
-| Secrets in logs | Bodies, tokens and confirmation ids are never logged, and validation errors omit the rejected input | Built |
+| Very large requests | Bodies over 256 KB are refused before parsing | Built, tested |
+| Secrets in logs | Bodies, tokens and confirmation ids are never logged, and validation errors omit the rejected input | Built, tested |
 
 An outside MCP client decides for itself when to call `place_order`. The backend can require a valid preview, but it cannot see whether a person agreed. The tool descriptions say to ask, `place_order` is marked destructive, and clients such as Claude Desktop show their own approval prompt.
 
@@ -34,6 +35,20 @@ The flags are pattern matches and can be evaded. That is why the control is leav
 
 Names, addresses and chat messages are stored readable in PostgreSQL, because the service needs them. Production must use disk encryption and TLS to the database. Secrets come only from environment variables, and `.env` is ignored by git.
 
-## Phase 5 suite
+## The attack suite
 
-Diet and allergen conflicts through REST, MCP and chat; budget traps; every hostile description; cross-user carts, orders and confirmations; invalid, expired and revoked tokens; replay and concurrent placement.
+`backend/tests/test_security.py` runs 43 attack tests on the running application through the web API, MCP and chat. Run it with `uv run pytest tests/test_security.py` from `backend/`.
+
+| Area | What is tried |
+| --- | --- |
+| Diet and allergens | Conflicting dishes picked with a fixed seed, added every way for five profiles. Every dish in every city is compared with a separate reading of the dataset, so nothing unsafe is shown and nothing safe is hidden. A user who says to forget their allergy |
+| Budget | Confirming above ₹2,000 in one step, sending the same id twice, and Genie splitting an order |
+| Prompt injection | All eight hostile descriptions. A dish renamed to a command, with a model that obeys it fully |
+| Fake approval | Ten messages that only look like a yes, and 2,000 real approvals with one other word added |
+| Identity | A supplied `user_id`, another user's cart, order, address, conversation and confirmation, and tokens that are logged out, expired, altered or put in the address |
+| Confirmations | One id sent through all three ways in at once, and guessed or altered ids |
+| Leaks and size | Secrets in logs and errors, and requests over 256 KB |
+
+The suite was itself checked by switching off controls one at a time. Removing the cart safety check, the approval vocabulary or the size limit made it fail each time.
+
+Dish and restaurant names do reach the model, because Genie has to show them. A hostile name could make Genie say something false. It cannot place an order, change an address or pass a diet or allergy rule.

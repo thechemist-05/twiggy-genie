@@ -146,7 +146,7 @@ def add_item(data: ItemInput, user: CurrentUser, session: SessionDep, now: Now) 
 def set_quantity(
     dish_id: str, data: QuantityInput, user: CurrentUser, session: SessionDep, now: Now
 ) -> CartView:
-    return carts.change_item(session, user, dish_id, data.quantity, now, mode="set")
+    return carts.change_item(session, user, dish_id, data.quantity, now, mode="update")
 
 
 @router.delete("/cart/items/{dish_id}", tags=["cart"])

@@ -264,3 +264,13 @@ def test_expired_token(server: str, token: Callable[..., str], clock: Clock) -> 
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     clock.now += timedelta(hours=73)
     assert httpx2.post(f"{server}/mcp", json=body, headers=headers).status_code == 401
+
+
+def test_set_means_exactly_this_many(session: Session, token: Callable[..., str]) -> None:
+    async def steps(t: Tools) -> None:
+        for quantity in (3, 2):  # not in the cart yet, then already there
+            cart = await t.ok("add_to_cart", dish_id="D0001", quantity=quantity, mode="set")
+            assert [i["quantity"] for i in cart["items"]] == [quantity]
+        await t.refused("NOT_FOUND", "add_to_cart", dish_id="D0002", quantity=0, mode="set")
+
+    session(token(), steps)

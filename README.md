@@ -10,7 +10,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 2 | Authentication and commerce API | **Complete** |
 | 3 | MCP server | **Complete** |
 | 4 | Genie agent | Complete, tested with `gemini-3.5-flash-lite` |
-| 5 | Security test suite | Not started |
+| 5 | Security test suite | Complete |
 | 6 | Evaluation framework | Not started |
 | 7 | Web app, voice, Hinglish, tracking | Not started |
 | 8 | Deployment | Not started |

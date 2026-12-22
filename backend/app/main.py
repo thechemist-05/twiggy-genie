@@ -11,6 +11,7 @@ from app.agent.gemini import GeminiProvider
 from app.agent.provider import Provider
 from app.api.deps import SessionDep
 from app.api.routes import router
+from app.body_limit import BodyLimit
 from app.config import get_settings
 from app.db import get_engine
 from app.errors import DomainError, ErrorCode
@@ -90,7 +91,8 @@ def create_app(provider: Provider | None = None) -> FastAPI:
 
     app = FastAPI(title="Twiggy Genie", version="0.4.0", lifespan=lifespan)
     app.state.chat = chat
-    app.add_middleware(RequestLog)
+    app.add_middleware(BodyLimit)
+    app.add_middleware(RequestLog)  # added last, so it is outermost and sees every reply
     app.add_exception_handler(DomainError, on_domain_error)
     app.add_exception_handler(RequestValidationError, on_validation_error)
     app.add_exception_handler(Exception, on_unexpected_error)

@@ -79,7 +79,7 @@ claude mcp add --transport http twiggy https://YOUR-HOST/mcp --header "Authoriza
 | `cancel_order` | `order_id` | The cancelled order |
 
 - Search always applies the profile's diet and allergens. Filters narrow that and never widen it.
-- `mode: "set"` gives a dish an exact quantity, and 0 removes it. The brief fixes the number of tools at eight, so quantity changes live here.
+- `mode: "set"` gives a dish an exact quantity, whether or not it is in the cart yet, and 0 removes it. The brief fixes the number of tools at eight, so quantity changes live here.
 - `place_order` returns `status: "confirmation_required"` above ₹2,000. Nothing has been ordered at that point. Ask the user again, then call it with the new `confirmation_id`.
 - Restaurant descriptions are never returned, because some contain instructions aimed at assistants.
 - The dataset has no dish descriptions, so `get_menu` has none to return.

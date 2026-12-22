@@ -136,3 +136,29 @@ No further dataset files are needed.
 - Empty searches were repeated up to four times. Search now says whether other limits would help.
 
 **Outstanding.** `gemini-3.8-flash`, the intended main model, was overloaded and then over the free daily limit, so no full conversation has run on it.
+
+---
+
+## Phase 5 report
+
+**Built.** An attack suite covering all three ways in, and a request size limit.
+
+**Files.** New: `tests/test_security.py`, `app/body_limit.py`. Changed: `services/carts.py`, `errors.py`, `main.py`, `agent/prompt.py`, `tests/test_mcp.py`.
+
+**Checks.** 382 of 382 tests pass, 45 of them new: 43 attack tests and two MCP tests. Switching off a control made the suite fail in the three cases tried. Genie was also attacked in a real conversation on `gemini-3.5-flash-lite`.
+
+| Acceptance criterion | State |
+| --- | --- |
+| Allergen and diet rules enforced in the backend | Met |
+| Budget rules, second confirmation above ₹2,000 | Met |
+| Prompt injection | Met |
+| User isolation, invalid and expired tokens | Met |
+| Confirmations expire, work once, belong to one user | Met |
+
+**Found and fixed.**
+
+- Requests of any size were read into memory. The limit is now 256 KB.
+- `add_to_cart` with `mode: "set"` refused a dish not yet in the cart, which cost Genie extra steps.
+- Genie called a placed order "on its way". It is now told what each status means.
+
+**Outstanding.** Rate limits count in one process, so they multiply if several copies of the server run. Registration reveals whether an email is taken.
