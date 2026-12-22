@@ -24,7 +24,7 @@ from app.errors import DomainError, ErrorCode
 from app.models import Conversation
 from app.repositories import conversations
 from app.schemas import ConversationSummary, ConversationView, MessageView, ToolActivity
-from app.services import orders
+from app.services import memory, orders, weather
 from app.services.accounts import Principal
 
 log = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ class _Loaded:
     history: list[Turn]
     last_reply_id: int | None
     recent_orders: list[dict[str, Any]]
+    usual_orders: list[dict[str, Any]]
 
 
 def _owned(session: Session, who: Principal, conversation_id: uuid.UUID) -> Conversation:
@@ -59,7 +60,7 @@ def _open(who: Principal, conversation_id: uuid.UUID | None) -> uuid.UUID:
         return conversation.id
 
 
-def _load(who: Principal, conversation_id: uuid.UUID, message: str) -> _Loaded:
+def _load(who: Principal, conversation_id: uuid.UUID, message: str, now: datetime) -> _Loaded:
     """Read what the turn needs, then store the user's message."""
     with transaction() as session:
         conversation = _owned(session, who, conversation_id)
@@ -85,6 +86,16 @@ def _load(who: Principal, conversation_id: uuid.UUID, message: str) -> _Loaded:
                     "total": o.total,
                 }
                 for o in orders.order_history(session, who, limit=3)
+            ],
+            usual_orders=[
+                {
+                    "restaurant": u.restaurant_name,
+                    "restaurant_id": u.restaurant_id,
+                    "items": [f"{i.quantity} x {i.name} ({i.dish_id})" for i in u.items],
+                    "times_ordered": u.times_ordered,
+                    "problems_now": u.problems,
+                }
+                for u in memory.view(session, who, now).usuals[:5]
             ],
         )
 
@@ -167,7 +178,8 @@ class ChatService:
 
         settings, started = get_settings(), time.perf_counter()
         try:
-            loaded = await run_in_threadpool(_load, who, conversation_id, message)
+            loaded = await run_in_threadpool(_load, who, conversation_id, message, clock.utc_now())
+            outside = await run_in_threadpool(weather.current, who.city)
             async with Commerce.connect(settings.internal_mcp_url, token) as commerce:
                 genie = Genie(
                     provider=provider,
@@ -178,6 +190,8 @@ class ChatService:
                     emit=emit,
                     max_steps=settings.agent_max_steps,
                     recent_orders=loaded.recent_orders,
+                    usual_orders=loaded.usual_orders,
+                    weather=outside.model_dump(exclude={"source"}) if outside else None,
                 )
                 result = await genie.run(
                     loaded.history,

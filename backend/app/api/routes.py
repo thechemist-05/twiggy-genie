@@ -26,6 +26,8 @@ from app.schemas import (
     EvalTokenResponse,
     ItemInput,
     LoginRequest,
+    MemorySwitch,
+    MemoryView,
     Menu,
     MenuDish,
     OrderPreview,
@@ -40,8 +42,11 @@ from app.schemas import (
     SearchFilters,
     SearchResult,
     SessionToken,
+    SuggestionsView,
+    UsualUpdate,
+    WeatherView,
 )
-from app.services import accounts, carts, catalog, orders
+from app.services import accounts, carts, catalog, memory, orders, suggestions, weather
 from app.services import chat as chat_service
 from app.services.chat import ChatService
 
@@ -106,6 +111,51 @@ def set_default_address(
 @router.delete("/me/addresses/{address_id}", tags=["profile"], status_code=204)
 def delete_address(address_id: uuid.UUID, user: CurrentUser, session: SessionDep, now: Now) -> None:
     accounts.remove_address(session, user, address_id, now)
+
+
+@router.get("/me/memory", tags=["memory"])
+def get_memory(user: CurrentUser, session: SessionDep, now: Now) -> MemoryView:
+    return memory.view(session, user, now)
+
+
+@router.patch("/me/memory", tags=["memory"])
+def switch_memory(
+    data: MemorySwitch, user: CurrentUser, session: SessionDep, now: Now
+) -> MemoryView:
+    return memory.switch(session, user, data.enabled, now)
+
+
+@router.put("/me/memory/usuals/{restaurant_id}", tags=["memory"])
+def edit_usual(
+    restaurant_id: str, data: UsualUpdate, user: CurrentUser, session: SessionDep, now: Now
+) -> MemoryView:
+    return memory.edit(session, user, restaurant_id, data.items, now)
+
+
+@router.delete("/me/memory/usuals/{restaurant_id}", tags=["memory"])
+def forget_usual(
+    restaurant_id: str, user: CurrentUser, session: SessionDep, now: Now
+) -> MemoryView:
+    return memory.forget(session, user, restaurant_id, now)
+
+
+@router.post("/me/memory/usuals/{restaurant_id}/cart", tags=["memory"])
+def order_usual(restaurant_id: str, user: CurrentUser, session: SessionDep, now: Now) -> CartView:
+    return memory.order_again(session, user, restaurant_id, now)
+
+
+def _weather(user: CurrentUser) -> WeatherView | None:
+    return weather.current(user.city)
+
+
+@router.get("/suggestions", tags=["catalogue"])
+def get_suggestions(
+    user: CurrentUser,
+    outside: Annotated[WeatherView | None, Depends(_weather)],
+    session: SessionDep,
+    now: Now,
+) -> SuggestionsView:
+    return suggestions.view(session, user, outside, now)
 
 
 @router.get("/restaurants", tags=["catalogue"])

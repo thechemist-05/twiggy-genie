@@ -41,6 +41,7 @@ def database_url() -> Iterator[str]:
     previous = os.environ.get("DATABASE_URL")
     os.environ["DATABASE_URL"] = url  # the application under test uses this database too
     os.environ["ORDER_STATUS_ENABLED"] = "false"  # tests advance orders themselves
+    os.environ["WEATHER_URL"] = ""  # no test depends on today's weather
     get_settings.cache_clear()
     db.get_engine.cache_clear()
     yield url

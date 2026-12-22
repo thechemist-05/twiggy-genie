@@ -330,6 +330,59 @@ class PlaceResult(BaseModel):
     total: int
 
 
+# --- Memory and suggestions ---------------------------------------------------------------------
+
+
+class UsualItem(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    price: int
+
+
+class Usual(BaseModel):
+    """What this user most often orders from one restaurant."""
+
+    restaurant_id: str
+    restaurant_name: str
+    items: list[UsualItem]
+    times_ordered: int
+    last_ordered_at: datetime
+    edited: bool
+    problems: list[str]  # why it cannot be ordered right now, if so
+
+
+class MemoryView(BaseModel):
+    enabled: bool
+    usuals: list[Usual]
+
+
+class MemorySwitch(Input):
+    enabled: bool
+
+
+class UsualUpdate(Input):
+    items: Annotated[list[ItemInput], Field(min_length=1, max_length=30)]
+
+
+class WeatherView(BaseModel):
+    temperature_c: int
+    kind: Literal["rain", "hot", "cold"] | None  # None for ordinary weather
+    source: str = "Open-Meteo"
+
+
+class SuggestedDish(MatchingDish):
+    restaurant_name: str
+    cuisine: str
+
+
+class SuggestionsView(BaseModel):
+    period: str
+    city: str
+    weather: WeatherView | None
+    dishes: list[SuggestedDish]
+
+
 # --- Chat ---------------------------------------------------------------------------------------
 
 

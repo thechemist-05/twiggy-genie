@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     evaluation_tokens_per_minute: int = Field(default=120, gt=0)
     login_attempts_per_minute: int = Field(default=10, gt=0)
 
+    # Current weather for suggestions. Empty turns it off.
+    weather_url: str = "https://api.open-meteo.com/v1/forecast"
+
     # Genie
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"

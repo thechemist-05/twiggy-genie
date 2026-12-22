@@ -107,6 +107,8 @@ class Genie:
     emit: Emit
     max_steps: int = 8
     recent_orders: list[dict[str, Any]] = field(default_factory=list)
+    usual_orders: list[dict[str, Any]] = field(default_factory=list)
+    weather: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         self._text: list[str] = []
@@ -243,7 +245,14 @@ class Genie:
 
     async def _ask_model(self, turns: Sequence[Turn], tools: Sequence[ToolSpec]) -> ModelTurn:
         system = build_prompt(
-            self.who, self.state, self._cart, self.recent_orders, self.now, hinglish=self._hinglish
+            self.who,
+            self.state,
+            self._cart,
+            self.recent_orders,
+            self.now,
+            hinglish=self._hinglish,
+            usual_orders=self.usual_orders,
+            weather=self.weather,
         )
         self._model_calls += 1
         reply: ModelTurn | None = None

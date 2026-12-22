@@ -105,7 +105,7 @@ def application(provider: Provider, moving: MovableClock) -> Iterator[str]:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     os.environ |= {"DATABASE_URL": url, "INTERNAL_MCP_URL": f"http://127.0.0.1:{port}/mcp",
-                   "ORDER_STATUS_ENABLED": "false"}  # fmt: skip
+                   "ORDER_STATUS_ENABLED": "false", "WEATHER_URL": ""}  # fmt: skip
     get_settings.cache_clear()
     db.get_engine.cache_clear()
     original, clock.utc_now = clock.utc_now, moving.now
