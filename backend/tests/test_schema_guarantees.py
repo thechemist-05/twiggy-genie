@@ -58,7 +58,7 @@ def confirmation(user: User, cart: Cart, address: Address) -> OrderConfirmation:
 def order(user: User, confirmation_id: uuid.UUID | None) -> Order:
     return Order(
         user_id=user.id, restaurant_id="R001", confirmation_id=confirmation_id,
-        delivery_address={}, subtotal=343, total=343, eta_minutes=30,
+        delivery_address={}, subtotal=343, total=343, prep_minutes=10, eta_minutes=30,
     )  # fmt: skip
 
 

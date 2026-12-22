@@ -1,17 +1,25 @@
 """Tests run against real PostgreSQL, in a throwaway database, on a schema built by migrations."""
 
+import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
+from app import db
+from app.api.deps import get_now, limiter
 from app.config import get_settings
+from app.domain.hours import IST
 from app.ingest.pipeline import Dataset, import_dataset, load_dataset
+from app.main import app
+from tests.helpers import Api
 
 BACKEND = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND.parent / "data" / "raw"
@@ -24,7 +32,18 @@ def database_url() -> Iterator[str]:
     admin = create_engine(base, isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'CREATE DATABASE "{name}"'))
-    yield base.set(database=name).render_as_string(hide_password=False)
+    url = base.set(database=name).render_as_string(hide_password=False)
+    previous = os.environ.get("DATABASE_URL")
+    os.environ["DATABASE_URL"] = url  # the application under test uses this database too
+    os.environ["ORDER_STATUS_ENABLED"] = "false"  # tests advance orders themselves
+    get_settings.cache_clear()
+    db.get_engine.cache_clear()
+    yield url
+    db.get_engine().dispose()
+    if previous is None:
+        del os.environ["DATABASE_URL"]
+    else:
+        os.environ["DATABASE_URL"] = previous
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
     admin.dispose()
@@ -65,3 +84,56 @@ def conn(engine: Engine) -> Iterator[Connection]:
 def session(conn: Connection) -> Iterator[Session]:
     with Session(conn, join_transaction_mode="create_savepoint") as session:
         yield session
+
+
+class Clock:
+    """Time as the application sees it. Starts at a Monday lunchtime, when most places are open."""
+
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 21, 13, 0, tzinfo=IST)
+
+    def at(self, hour: int, minute: int = 0) -> None:
+        self.now = self.now.replace(hour=hour, minute=minute)
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def client(engine: Engine, clock: Clock) -> Iterator[TestClient]:
+    limiter.reset()
+    app.dependency_overrides[get_now] = lambda: clock.now.astimezone(UTC)
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def new_user(client: TestClient) -> Callable[..., Api]:
+    def create(diet: str = "nonveg", city: str = "Bengaluru", **fields: object) -> Api:
+        body = {"diet": diet, "city": city, **fields}
+        response = client.post("/api/eval/token", json=body)
+        assert response.status_code == 200, response.text
+        return Api(client, response.json()["token"])
+
+    return create
+
+
+@pytest.fixture
+def edit(engine: Engine) -> Iterator[Callable[..., None]]:
+    """Change catalogue rows for one test, then restore the dataset values."""
+    undo: list[tuple[str, dict[str, object]]] = []
+
+    def change(table: str, row_id: str, column: str, value: object) -> None:
+        with engine.begin() as conn:
+            old = conn.scalar(text(f"SELECT {column} FROM {table} WHERE id = :id"), {"id": row_id})
+            statement = f"UPDATE {table} SET {column} = :value WHERE id = :id"
+            conn.execute(text(statement), {"value": value, "id": row_id})
+            undo.append((statement, {"value": old, "id": row_id}))
+
+    yield change
+    with engine.begin() as conn:
+        for statement, values in reversed(undo):
+            conn.execute(text(statement), values)

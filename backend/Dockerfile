@@ -8,3 +8,5 @@ COPY backend/ ./
 COPY data/raw /srv/data/raw
 RUN useradd --system twiggy
 USER twiggy
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

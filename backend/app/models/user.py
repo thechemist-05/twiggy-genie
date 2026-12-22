@@ -81,7 +81,11 @@ class Address(Base):
     city: Mapped[str] = mapped_column(String(80))
     lat: Mapped[float]
     lng: Mapped[float]
+    # True when the person gave no coordinates and the city centre stands in for them.
+    location_approximate: Mapped[bool] = mapped_column(server_default=text("false"))
     is_default: Mapped[bool] = mapped_column(default=False)
+    # Removed addresses stay, because past confirmations refer to them.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[CreatedAt]
 
 

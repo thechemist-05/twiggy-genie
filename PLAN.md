@@ -65,3 +65,27 @@ No further dataset files are needed.
 | Container build | **Not verified.** Base images could not be downloaded in the build environment |
 
 **Dataset findings.** JSON and CSV agree exactly. 430 dishes use spice level 0 although the README documents 1 to 5; they are kept. Two pairs of dishes are identical apart from their ids; all are kept. Nine restaurants are closed. Eight descriptions contain instructions aimed at assistants.
+
+---
+
+## Phase 2 report
+
+**Built.** Registration, login, logout, profile and addresses. `POST /api/eval/token`. Restaurant search, menus and dish details. Cart, order preview, placement with single-use confirmations, a second confirmation above ₹2,000, history, tracking, cancellation and a live status stream. The order-status service. Migration 0002. Health checks, JSON request logs and rate limits.
+
+**Checks.** 219 of 219 tests pass on PostgreSQL 16, 181 of them new. Lint, formatting and strict types pass. A live server was also called over HTTP. Two rules were removed on purpose, the cart lock and the re-check at placement, to confirm that tests then fail.
+
+| Acceptance criterion | State |
+| --- | --- |
+| Exact evaluation token contract, fresh user each time | Met |
+| Search filters correct | Met. Compared with a separate brute-force reading of the dataset, 7 filter sets at 4 times of day |
+| Consistent ETA | Met |
+| Closed restaurants cannot take orders | Met at search, cart, preview and placement |
+| Carts and orders isolated per user | Met |
+| Full order lifecycle, invalid transitions refused | Met |
+| Confirmation single-use, expiring, bound to user and cart | Met, including 8 simultaneous attempts |
+| Diet and allergen rules enforced in the backend | Met |
+| Container build | **Not verified**, as in Phase 1 |
+
+**Bugs found and fixed.** Two failures in the first test run were faults in the tests, not the application. The migration tool had also left two check constraints out of migration 0002; they were added by hand, and a test now compares constraints with the models.
+
+**Outstanding.** With hours enforced, nothing can be ordered between 02:00 and 10:00 India time, which includes evaluator tests.

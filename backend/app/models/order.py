@@ -73,7 +73,8 @@ class Order(Base):
         CheckConstraint("subtotal > 0", name="subtotal_positive"),
         CheckConstraint("charges_total >= 0", name="charges_nonnegative"),
         CheckConstraint("total = subtotal + charges_total", name="total_adds_up"),
-        CheckConstraint("eta_minutes > 0", name="eta_positive"),
+        CheckConstraint("prep_minutes > 0", name="prep_positive"),
+        CheckConstraint("eta_minutes >= prep_minutes", name="eta_covers_prep"),
         Index("ix_orders_user_id_placed_at", "user_id", "placed_at"),
         Index(
             "ix_orders_due_transition",
@@ -94,6 +95,7 @@ class Order(Base):
     charges: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'"))
     charges_total: Mapped[int] = mapped_column(server_default=text("0"))
     total: Mapped[int]
+    prep_minutes: Mapped[int]
     eta_minutes: Mapped[int]
     placed_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]

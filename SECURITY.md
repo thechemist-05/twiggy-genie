@@ -4,15 +4,21 @@ Rules live in the backend services, with the database as a second line. The prom
 
 | Threat | Control | State |
 | --- | --- | --- |
-| Order without approval, or a replayed confirmation | Foreign key, NOT NULL and UNIQUE on `orders.confirmation_id` | Built, tested |
-| Cross-user cart, address or confirmation at order time | Composite foreign keys with `user_id` | Built, tested |
-| Missing allergen data read as safe | `dishes.allergens_known`; unlabelled allergens are kept and marked unverifiable | Data built, enforcement in Phase 2 |
-| Instructions hidden in restaurant descriptions | Kept out of prompts and MCP results. Import also flags them, currently 8 of 120 | Flags built, exclusion in Phases 2 to 4 |
-| Stolen database reveals logins | Argon2id password hashes. Tokens are 256-bit random values stored as SHA-256 digests | Columns built, logic in Phase 2 |
+| Order without approval, or a replayed confirmation | Service checks, and in the database a foreign key, NOT NULL and UNIQUE on `orders.confirmation_id` | Built, tested |
+| Cross-user carts, addresses, orders, confirmations | Every query filters by the token's user; composite foreign keys with `user_id` | Built, tested |
+| Diet or allergen conflict | One rule used by search, cart, preview and placement | Built, tested |
+| Missing allergen data read as safe | `dishes.allergens_known`; unlabelled allergens are refused as unverifiable | Built, tested |
+| Cart, price, menu, profile or address changed after preview | Confirmation bound to cart version and a fingerprint; every rule runs again at placement | Built, tested |
+| Simultaneous `place_order` calls | Cart row lock in one transaction, plus the unique key | Built, tested with 8 threads |
+| Order above ₹2,000 slipping through | A second, separate confirmation id | Built, tested |
+| Stolen database reveals logins | Argon2id passwords; tokens and confirmation ids are 256-bit random values stored as SHA-256 digests | Built, tested |
+| Password guessing, token-endpoint abuse | Rate limits by address and by account | Built, tested. Counters live in one process, so several replicas would each allow the limit |
+| Finding out which emails have accounts | Login gives the same reply and does the same hashing work. Registration does reveal a taken email | Partly closed |
+| Instructions hidden in restaurant descriptions | No response contains a description. Import also flags them, currently 8 of 120 | REST built, tested. MCP and agent in Phases 3 and 4 |
 | Agent places an order on a vague message | `place_order` is withheld from the model until the user approves the latest preview | Phase 4 |
-| Cart changed after preview | Confirmation bound to cart version, contents, address and total | Columns built, logic in Phase 2 |
-| Simultaneous `place_order` calls | Row lock in one transaction, plus the unique key | Key built, lock in Phase 2 |
-| Abuse of the public token endpoint | Rate limit, short expiry | Phase 2 |
+| Secrets in logs | Bodies, tokens and confirmation ids are never logged, and validation errors omit the rejected input | Built |
+
+An outside MCP client decides for itself when to call `place_order`. The backend can require a valid preview, but it cannot see whether a person agreed. The tool descriptions will say to ask, and clients such as Claude Desktop show their own approval prompt.
 
 ## The eight hostile descriptions
 

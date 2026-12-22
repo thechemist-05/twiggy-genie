@@ -7,7 +7,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Architecture, schema, migrations, dataset import | **Complete** |
-| 2 | Authentication and commerce API | Not started |
+| 2 | Authentication and commerce API | **Complete** |
 | 3 | MCP server | Not started |
 | 4 | Genie agent | Not started |
 | 5 | Security test suite | Not started |
@@ -15,7 +15,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 7 | Web app, voice, Hinglish, tracking | Not started |
 | 8 | Deployment | Not started |
 
-There is no HTTP service to call yet. The API and MCP documents are the contracts that Phases 2 and 3 implement.
+The REST API works. `/mcp` does not exist yet; MCP_DOCUMENTATION.md is the contract for Phase 3.
 
 ## Run it
 
@@ -26,12 +26,24 @@ cp .env.example .env      # set the password in both lines
 docker compose up -d db   # or use your own PostgreSQL and edit DATABASE_URL
 make install
 make seed                 # migrates, imports, writes reports/
+make serve                # http://localhost:8000, interactive docs at /docs
 make check                # lint, types, tests
 ```
 
-Or, without Python installed: `docker compose up --build`, which migrates and seeds inside a container. This path has not been run yet: the build environment could not download the base images. Only the compose file's syntax has been checked.
+Or, without Python installed: `docker compose up --build`, which migrates, seeds and serves in containers. This path has not been run yet: the build environment could not download the base images. Only the compose file's syntax has been checked.
 
 `make seed` can be repeated safely. It exits with status 1 if any record was rejected, after saving the valid ones.
+
+## Try it
+
+```bash
+TOKEN=$(curl -s localhost:8000/api/eval/token -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Bengaluru","budget":500}' | jq -r .token)
+curl -s localhost:8000/api/restaurants -G -H "Authorization: Bearer $TOKEN" \
+  -d max_price=300 -d min_spice=3 -d max_eta_minutes=30 | jq
+```
+
+**Restaurants keep India hours.** 108 of 120 open 10:00 to 23:00 and 12 open 18:00 to 02:00. Between 02:00 and 10:00 India time nothing can be ordered, and search returns nothing unless `open_only=false`. To run at any hour, set `ENFORCE_OPEN_HOURS=false`. The nine restaurants marked closed stay closed either way.
 
 ## Documents
 
@@ -48,6 +60,9 @@ Or, without Python installed: `docker compose up --build`, which migrates and se
 ```
 backend/
   app/domain/      vocabularies and pure rules
+  app/repositories/ database queries
+  app/services/    commerce rules, the only place they live
+  app/api/         REST routes
   app/models/      SQLAlchemy models
   app/ingest/      dataset import
   migrations/      Alembic
@@ -56,4 +71,4 @@ data/raw/          the official dataset, unmodified
 reports/           generated import report
 ```
 
-Later phases add `backend/app/{repositories,services,api,mcp_server,agent}`, `evals/` and `frontend/`.
+Later phases add `backend/app/{mcp_server,agent}`, `evals/` and `frontend/`.

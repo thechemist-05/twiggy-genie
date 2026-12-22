@@ -81,23 +81,25 @@ Dataset ids are the primary keys, because the official tests use them. Prices ar
 
 **Diet.** Veg accepts `veg`. Eggetarian accepts `veg` and `egg`. Non-veg accepts everything. Jain accepts only dishes with `jain_friendly` true.
 
-**Allergens.** The menu labels seven: dairy, egg, gluten, peanut, shellfish, soy, tree nut. A dish is allowed only if its allergens are known and none match. If a user declares anything else, such as fish, the data cannot show that any dish is safe. The backend will refuse and say why. Fish Fry, for example, carries no allergen label at all. Spellings such as "peanuts" are normalised on input.
+**Allergens.** The menu labels seven: dairy, egg, gluten, peanut, shellfish, soy, tree nut. A dish is allowed only if its allergens are known and none match. If a user declares anything else, such as sesame, the data cannot show that any dish is safe, so the backend refuses and says why. Fish is the one exception. It has no label, but a dish classed veg or egg contains none, so only non-veg dishes are refused. Spellings are normalised on input, and broad words are widened: "nuts" means peanut and tree nut.
 
-**Delivery ETA** *(Phase 2)*. `prep + ceil(haversine_km × 1.3 ÷ 25 km/h × 60)`, using the longest preparation time in the cart. 1.3 converts straight-line to road distance and 25 km/h is a city average; both are our assumptions. From the city centres this gives 15 to 68 minutes across the dataset, with 603 dishes at or under 30.
+**Delivery ETA**. `prep + ceil(haversine_km × 1.3 ÷ 25 km/h × 60)`, using the longest preparation time in the cart. 1.3 converts straight-line to road distance and 25 km/h is a city average; both are our assumptions. From the city centres this gives 15 to 68 minutes across the dataset, with 603 dishes at or under 30.
 
 **Address for evaluation users.** The token request has a city but no address, so the user gets a default address at that city's centre. Every restaurant is within 12.2 km of its city centre.
 
-**Availability** *(Phase 2)*. The dataset has two signals: `is_open`, which its README says is what stops orders, and `open_hours`. One service function will decide, and search, add, preview and place will all call it. `is_open: false` always blocks. Whether `open_hours` also blocks is a setting, `ENFORCE_OPEN_HOURS`. The proposed default is off: 108 of 120 restaurants list 10:00 to 23:00, so enforcing it would make overnight test runs fail on restaurants the dataset calls open.
+**Availability.** A restaurant takes orders only when `is_open` is true and the time in India is within `open_hours`. Hours such as 18:00-02:00 run past midnight. The project owner chose to enforce hours. `ENFORCE_OPEN_HOURS=false` leaves only `is_open`. One function, `services.catalog.closed`, decides for search, menu, cart, preview and placement.
 
-**Charges** *(Phase 2)*. The dataset has no fees, so none are invented. Charge lines are configurable and default to zero.
+**Delivery area.** 20 km. The farthest restaurant in the dataset is 12.2 km from its city centre.
 
-**Budget** *(Phase 2)*. A limit stated in a request filters search results. A profile's default budget does not block, but the cart and preview report the excess. Sample intent 5 needs this: it has a ₹400 budget and expects an above-₹2,000 confirmation, not a refusal.
+**Charges**. The dataset has no fees, so none are invented. Charge lines are configurable and default to zero.
 
-**Above ₹2,000** *(Phase 2)*. The first `place_order` returns a second confirmation id instead of an order. Only the second id places it.
+**Budget**. A limit stated in a request filters search results. `max_total` on a preview is a hard cap for that order and is checked again at placement. A profile's default budget does not block, but the cart and preview report the excess. Sample intent 5 needs this: it has a ₹400 budget and expects an above-₹2,000 confirmation, not a refusal.
 
-**Order lifecycle** *(Phase 2)*. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. A worker claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed from PLACED and ACCEPTED only.
+**Above ₹2,000**. The first `place_order` returns a second confirmation id instead of an order. Only the second id places it.
 
-## Placing an order *(Phases 2 to 4)*
+**Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed from PLACED and ACCEPTED only.
+
+## Placing an order *(services built; Genie and MCP in Phases 3 and 4)*
 
 ```mermaid
 sequenceDiagram
@@ -128,7 +130,7 @@ sequenceDiagram
 | Risk | Handling |
 | --- | --- |
 | Some sample intents cannot be met literally by the data | Listed in EVALUATION.md. The agent must say so and offer an alternative |
-| Overnight evaluation runs | The availability setting above |
+| Evaluators testing between 02:00 and 10:00 India time, when everything is closed | Documented in the README, and errors state the opening hours. `ENFORCE_OPEN_HOURS=false` removes the risk |
 | Model variance in agent scores | Safety is enforced outside the model, and evaluation reports pass rates over repeated runs |
 | Two `place_order` calls at once | Row lock plus the unique key |
 | Hosting that sleeps when idle stalls status progression | Transitions are due times in the database, so a late worker catches up |

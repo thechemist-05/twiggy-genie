@@ -10,11 +10,11 @@
 
 | Tool | Input | Output |
 | --- | --- | --- |
-| `search_restaurants` | all optional: `query`, `city`, `cuisine`, `veg_type`, `jain_only`, `exclude_allergens`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `open_only` (default true), `limit` | Restaurants with ETA, open state and matching dishes |
+| `search_restaurants` | all optional: `query`, `city`, `cuisine`, `restaurant_id`, `diet`, `exclude_allergens`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `max_spice`, `open_only` (default true), `limit` | Restaurants with ETA, open state and matching dishes |
 | `get_menu` | `restaurant_id` | Dishes with price, diet, Jain, spice, allergens, preparation time, availability, and whether each suits this user |
 | `add_to_cart` | `dish_id`, `quantity` (default 1) | Updated cart |
 | `view_cart` | none | Restaurant, items, subtotal, charges, total, warnings |
-| `preview_order` | `address_id` (optional) | Cart, total, address, ETA, dietary information, `confirmation_id`, `expires_at` |
+| `preview_order` | optional: `address_id`, `max_total` | Cart, total, address, ETA, dietary information, `confirmation_id`, `expires_at` |
 | `place_order` | `confirmation_id` | Order, or a second confirmation id above ₹2,000 |
 | `track_order` | `order_id` | Status, history with times, ETA |
 | `cancel_order` | `order_id` | Cancelled order |

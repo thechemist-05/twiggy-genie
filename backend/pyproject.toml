@@ -3,6 +3,10 @@ name = "twiggy-genie-backend"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+  "argon2-cffi>=25.1,<26",
+  "email-validator>=2.2,<3",
+  "fastapi>=0.168,<0.169",
+  "uvicorn>=0.58,<0.59",
   "alembic>=1.20,<2",
   "psycopg[binary]>=3.3,<4",
   "pydantic>=2.14,<3",
@@ -11,7 +15,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
+dev = ["httpx2>=2", "mypy>=2.5", "pytest>=9.2", "ruff>=0.17"]
 
 [tool.uv]
 package = false
