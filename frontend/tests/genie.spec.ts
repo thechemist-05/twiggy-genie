@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { advance, cart, DOSA, expect, orders, say, test } from "./helpers";
+import { advance, cart, closeCart, DOSA, expect, orders, say, test } from "./helpers";
 
 test("ask, approve, then follow the order to the door @clock", async ({ user }) => {
   await user.goto("/");
@@ -12,7 +12,7 @@ test("ask, approve, then follow the order to the door @clock", async ({ user }) 
   const yes = user.getByRole("button", { name: "Yes, place the order" });
   await expect(yes).toBeVisible();
   await expect((await cart(user)).getByLabel("1 in cart")).toBeVisible();
-  if (await user.getByRole("dialog").isVisible()) await user.keyboard.press("Escape");
+  await closeCart(user);
   expect(await orders(user)).toEqual([]);
 
   await user.reload(); // the chat and the waiting question are still there
@@ -43,7 +43,7 @@ test("'not yet' places nothing, and a changed cart voids the question", async ({
   await expect(user.getByRole("button", { name: "Yes, place the order" })).toBeVisible();
   await (await cart(user)).getByRole("button", { name: `One more ${DOSA}` }).click();
   await expect((await cart(user)).getByLabel("3 in cart")).toBeVisible();
-  if (await user.getByRole("dialog").isVisible()) await user.keyboard.press("Escape");
+  await closeCart(user);
   await user.getByRole("button", { name: "Yes, place the order" }).click();
   await expect(user.getByText(/not placed/)).toBeVisible();
   expect(await orders(user)).toEqual([]);
@@ -121,7 +121,7 @@ test("speak to Genie, check the words, send, and hear the answer", async ({ user
   await fakeSpeech(user, { words: "Kuch suggest karo" });
   await user.goto("/settings");
   await user.getByLabel("I speak in").selectOption("hi-IN");
-  await user.getByText("Read Genie's answers aloud").click();
+  await user.getByRole("switch", { name: "Read Genie's answers aloud" }).click();
   await user.goto("/genie");
   await user.getByRole("button", { name: "Speak" }).click();
   await expect(user.getByText("Listening. Speak now.")).toBeVisible();

@@ -17,6 +17,8 @@ interface Shop {
   answerSwap: (empty: boolean) => Promise<void>;
   reload: () => Promise<void>;
   busy: boolean;
+  cartOpen: boolean;
+  setCartOpen: (open: boolean) => void;
   notice: string | null;
   tell: (text: string | null) => void;
 }
@@ -29,6 +31,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -105,10 +108,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       answerSwap,
       reload,
       busy,
+      cartOpen,
+      setCartOpen,
       notice,
       tell: setNotice,
     }),
-    [profile, cart, change, add, swap, answerSwap, reload, busy, notice],
+    [profile, cart, change, add, swap, answerSwap, reload, busy, cartOpen, notice],
   );
   return <ShopContext value={value}>{children}</ShopContext>;
 }

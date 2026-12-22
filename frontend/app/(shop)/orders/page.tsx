@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Plate } from "@/components/plate";
+import { Stage } from "@/components/stage";
 import { Failed, Loading } from "@/components/states";
 import { date, rupees, STATUS_TEXT, time } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
@@ -14,50 +16,74 @@ export default function Page() {
   const { data, error, loading, retry } = useLoad<Order[]>(`/orders?limit=${shown}`);
   return (
     <>
-      <h1 className="text-3xl font-bold sm:text-4xl">Your orders</h1>
-      {error && <Failed text={error} retry={retry} />}
-      {!data && loading && <Loading what="your orders" />}
-      {data?.length === 0 && (
-        <p className="mt-4">
-          You have not ordered yet.{" "}
-          <Link href="/" className="font-semibold text-leaf underline">
-            Find something to eat
-          </Link>
-        </p>
-      )}
-      <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-card px-4 empty:hidden">
-        {data?.map((o) => {
-          const active = o.status !== "DELIVERED" && o.status !== "CANCELLED";
-          return (
-            <li key={o.order_id}>
-              <Link href={`/orders/${o.order_id}`} className="group block py-4">
-                <span className="flex items-baseline">
-                  <span className="font-semibold group-hover:underline">{o.restaurant_name}</span>
-                  <span className="leader" aria-hidden />
-                  <span className="font-semibold tabular-nums">{rupees(o.total)}</span>
-                </span>
-                <span className="block text-base text-soft">
-                  {o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}
-                </span>
-                <span className="mt-1 block text-base">
-                  <span className={active ? "font-bold text-leaf" : "text-soft"}>
-                    {STATUS_TEXT[o.status]}
-                  </span>
-                  <span className="text-soft">
-                    {" "}
-                    · ordered {date(o.placed_at)}, {time(o.placed_at)}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      {data && data.length === shown && shown < 100 && (
-        <button type="button" className="button-plain mt-4" onClick={() => setShown(shown + PAGE)}>
-          Show older orders
-        </button>
-      )}
+      <Stage tone="paper" title="Your orders" />
+      <div className="px-3 sm:px-8 bar:px-12">
+        {error && <Failed text={error} retry={retry} />}
+        {!data && loading && <Loading what="your orders" />}
+        {data?.length === 0 && (
+          <div className="py-10">
+            <p className="text-2xl">You have not ordered yet.</p>
+            <Link href="/" className="button-main mt-5">
+              Find something to eat
+            </Link>
+          </div>
+        )}
+        <ul>
+          {data?.map((o) => (
+            <Row key={o.order_id} order={o} />
+          ))}
+        </ul>
+        {data && data.length === shown && shown < 100 && (
+          <button
+            type="button"
+            className="button-plain mt-6"
+            onClick={() => setShown(shown + PAGE)}
+          >
+            Show older orders
+          </button>
+        )}
+      </div>
     </>
+  );
+}
+
+function Row({ order: o }: { order: Order }) {
+  const active = o.status !== "DELIVERED" && o.status !== "CANCELLED";
+  return (
+    <li className="settle border-b-2 border-line">
+      <Link
+        href={`/orders/${o.order_id}`}
+        className="group turns grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3 py-6 sm:grid-cols-[11rem_minmax(0,1fr)_auto]"
+      >
+        <span className="col-span-2 flex sm:col-span-1">
+          {o.items.slice(0, 3).map((item, i) => (
+            <span
+              key={item.dish_id}
+              className={`w-20 shrink-0 ${i ? "-ml-9" : ""}`}
+              style={{ zIndex: 3 - i }}
+            >
+              <Plate name={item.name} className="plate" />
+            </span>
+          ))}
+        </span>
+        <span className="min-w-0">
+          <span className="block font-display text-2xl leading-tight font-bold tracking-tight decoration-ember decoration-3 underline-offset-6 group-hover:underline">
+            {o.restaurant_name}
+          </span>
+          <span className="mt-1 block leading-snug">
+            {o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}
+          </span>
+          <span className="mt-1 block text-base text-soft">
+            Ordered {date(o.placed_at)}, {time(o.placed_at)}
+          </span>
+        </span>
+        <span className="flex flex-col items-end gap-2 self-start sm:self-center">
+          <span className="text-2xl font-extrabold tabular-nums">{rupees(o.total)}</span>
+          <span className={active ? "chip bg-yolk" : "text-base text-soft"}>
+            {STATUS_TEXT[o.status]}
+          </span>
+        </span>
+      </Link>
+    </li>
   );
 }

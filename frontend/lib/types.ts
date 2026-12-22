@@ -197,3 +197,15 @@ export interface Conversation {
     tools: ToolActivity[];
   }[];
 }
+
+/** The dish that stands for each cuisine wherever cuisines are listed. */
+export const CUISINE_DISH: Record<(typeof CUISINES)[number], string> = {
+  Biryani: "Hyderabadi Chicken Biryani",
+  Chinese: "Veg Hakka Noodles",
+  Desserts: "Gulab Jamun",
+  Healthy: "Paneer Tikka Salad",
+  "North Indian": "Butter Chicken",
+  Seafood: "Crab Masala",
+  "South Indian": "Masala Dosa",
+  "Street Food": "Pani Puri",
+};

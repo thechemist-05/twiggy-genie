@@ -2,111 +2,49 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { rupees } from "@/lib/format";
+import { useEffect, useRef, useState } from "react";
 import { useShop } from "@/lib/shop";
+import { useTheme } from "@/lib/theme";
+import { CUISINE_DISH, CUISINES } from "@/lib/types";
 import { CartPanel } from "./cart";
 import { Dialog, Notice } from "./dialog";
+import { Icon } from "./icons";
 import { Logo } from "./marks";
+import { Plate } from "./plate";
+import type { Tone } from "./stage";
 
 const PLACES = [
-  ["/", "Discover", "M4 11 12 4l8 7v9h-5v-6H9v6H4Z"],
-  ["/genie", "Genie", "M4 5h16v11h-8l-5 4v-4H4Z"],
-  ["/orders", "Orders", "M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6"],
-  ["/settings", "Settings", "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"],
+  ["/", "Discover", "plate"],
+  ["/genie", "Genie", "chat"],
+  ["/orders", "Orders", "slip"],
+  ["/settings", "Settings", "dials"],
 ] as const;
 
-function Icon({ path }: { path: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" aria-hidden>
-      <path d={path} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  );
+function toneOf(path: string): Tone {
+  if (path.startsWith("/restaurants")) return "ember";
+  if (path.startsWith("/genie")) return "yolk";
+  if (path === "/orders" || path === "/settings") return "paper";
+  return "matcha";
+}
+
+function isAt(path: string, href: string) {
+  return href === "/" ? path === "/" || path.startsWith("/restaurants") : path.startsWith(href);
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { cart, profile, swap, answerSwap } = useShop();
-  const [cartOpen, setCartOpen] = useState(false);
-  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-  const active = (href: string) =>
-    href === "/" ? path === "/" || path.startsWith("/restaurants") : path.startsWith(href);
-
+  const { cart, cartOpen, setCartOpen, swap, answerSwap } = useShop();
   return (
-    <div className="min-h-dvh pb-20 lg:pb-0">
+    <div className="mx-auto min-h-dvh max-w-[100rem] p-2 pb-32 sm:p-3 sm:pb-32 bar:pb-12">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-card focus:p-3"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-tofu focus:px-5 focus:py-3 focus:text-matcha"
       >
         Skip to content
       </a>
-      <header className="bg-leaf-deep text-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-4 lg:px-6">
-          <Link href="/" aria-label="Twiggy Genie home">
-            <Logo light />
-          </Link>
-          <nav aria-label="Main" className="hidden h-full gap-1 lg:flex">
-            {PLACES.map(([href, name]) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active(href) ? "page" : undefined}
-                className={`flex items-center border-b-4 px-4 pt-1 font-semibold ${
-                  active(href) ? "border-turmeric" : "border-transparent hover:border-white/40"
-                }`}
-              >
-                {name}
-              </Link>
-            ))}
-          </nav>
-          {profile && (
-            <Link href="/settings" className="ml-auto truncate text-base hover:underline">
-              {profile.name ? `${profile.name}, ` : ""}
-              {profile.city}
-            </Link>
-          )}
-        </div>
-      </header>
-
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:px-6">
-        <main id="main" className="min-w-0 py-6">
-          {children}
-        </main>
-        <aside aria-label="Your cart" className="hidden lg:block">
-          <div className="sticky top-6 my-6 max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-xl border border-line bg-card p-5">
-            <h2 className="mb-3 text-xl font-bold">Your cart</h2>
-            <CartPanel />
-          </div>
-        </aside>
-      </div>
-
-      <nav
-        aria-label="Main, bottom"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
-      >
-        {PLACES.map(([href, name, icon]) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active(href) ? "page" : undefined}
-            className={`flex flex-col items-center py-2 text-sm ${
-              active(href) ? "font-bold text-leaf" : "text-soft"
-            }`}
-          >
-            <Icon path={icon} />
-            {name}
-          </Link>
-        ))}
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          aria-label={count ? `Cart, ${count} items, ${rupees(cart?.total ?? 0)}` : "Cart, empty"}
-          className={`flex flex-col items-center py-2 text-sm ${count ? "bg-leaf font-bold text-white" : "text-soft"}`}
-        >
-          <Icon path="M3 5h3l2 11h10l2-8H7M9 20h.01M17 20h.01" />
-          {count ? rupees(cart?.total ?? 0) : "Cart"}
-        </button>
-      </nav>
+      <Toolbar tone={toneOf(path)} path={path} />
+      <main id="main">{children}</main>
+      <BottomBar path={path} />
 
       {cartOpen && (
         <Dialog title="Your cart" side onClose={() => setCartOpen(false)}>
@@ -119,7 +57,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             Your cart has dishes from {cart?.restaurant?.name ?? "another restaurant"}. An order
             comes from one restaurant, so adding this dish means emptying it first.
           </p>
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
               className="button-main flex-1"
@@ -139,5 +77,180 @@ export function Shell({ children }: { children: React.ReactNode }) {
       )}
       <Notice />
     </div>
+  );
+}
+
+const ROUND =
+  "grid size-10 shrink-0 place-items-center rounded-full bg-(--knob,#fff4e6) text-(--knob-ink,#023820)";
+const LABELLED =
+  "flex items-center gap-2 rounded-full p-1 transition-colors hover:bg-tofu hover:text-matcha";
+
+/** Floats over the stage in the stage's own colour, and stays solid when the page scrolls under. */
+function Toolbar({ tone, path }: { tone: Tone; path: string }) {
+  const { profile, cart, setCartOpen } = useShop();
+  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const look =
+    tone === "ember"
+      ? "bg-matcha text-tofu border-matcha"
+      : "bg-(--stage) text-(--stage-ink) border-[color-mix(in_srgb,var(--stage-ink)_30%,transparent)]";
+  const link = "flex h-10 items-center gap-1 rounded-full px-4 transition-colors";
+  const over = "hover:bg-tofu hover:text-matcha";
+  return (
+    <header
+      data-tone={tone}
+      className="pointer-events-none fixed inset-x-0 top-5 z-30 mx-auto max-w-[100rem] px-5 sm:top-6 sm:px-8"
+    >
+      <div
+        className={`pointer-events-auto grid grid-cols-[1fr_auto] items-center rounded-full border-2 py-1.5 pr-1.5 pl-5 text-lg leading-none font-semibold transition-colors duration-500 bar:grid-cols-[1fr_auto_1fr] ${look}`}
+      >
+        <Link href="/" aria-label="Twiggy Genie home" className="w-fit pt-1">
+          <Logo />
+        </Link>
+        <nav aria-label="Main" className="hidden items-center bar:flex">
+          <Link
+            href="/"
+            aria-current={isAt(path, "/") ? "page" : undefined}
+            className={`${link} ${over} aria-[current]:underline aria-[current]:decoration-yolk aria-[current]:decoration-[3px] aria-[current]:underline-offset-8`}
+          >
+            Discover
+          </Link>
+          <Cuisines className={`${link} ${over}`} />
+          {PLACES.slice(2).map(([href, name]) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isAt(path, href) ? "page" : undefined}
+              className={`${link} ${over} aria-[current]:underline aria-[current]:decoration-yolk aria-[current]:decoration-[3px] aria-[current]:underline-offset-8`}
+            >
+              {name}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex items-center justify-end gap-1 sm:gap-2">
+          {profile && (
+            <Link
+              href="/settings"
+              aria-label={`${profile.city}, change your city`}
+              className={`${LABELLED} hidden pr-3 min-[80rem]:flex`}
+            >
+              <span className={ROUND}>
+                <Icon name="pin" className="size-5" />
+              </span>
+              {profile.city}
+            </Link>
+          )}
+          <ThemeSwitch />
+          <button
+            type="button"
+            className={`${LABELLED} pr-3`}
+            aria-label={count ? `Cart, ${count} ${count === 1 ? "item" : "items"}` : "Cart, empty"}
+            onClick={() => setCartOpen(true)}
+          >
+            <span key={count} className={`${ROUND} ${count ? "bump" : ""}`}>
+              <Icon name="bag" className="size-5" />
+            </span>
+            <span className="tabular-nums">
+              <span className="hidden sm:inline">Cart </span>({count})
+            </span>
+          </button>
+          <Link
+            href="/genie"
+            className="condensed hidden h-11 items-center rounded-full bg-(--knob,#fff4e6) px-5 pt-0.5 text-xl text-(--knob-ink,#023820) transition-colors hover:bg-ember hover:text-tofu bar:flex"
+          >
+            Ask Genie
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function ThemeSwitch() {
+  const { dark, toggle } = useTheme();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={dark}
+      aria-label="Dark mode"
+      title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      className={`${ROUND} transition-colors hover:bg-yolk`}
+      onClick={(e) => toggle(e.currentTarget)}
+    >
+      <span key={String(dark)} className="slide">
+        <Icon name={dark ? "moon" : "sun"} className="size-5" />
+      </span>
+    </button>
+  );
+}
+
+function Cuisines({ className }: { className: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        className={className}
+        onClick={() => setOpen(!open)}
+      >
+        Cuisines
+        <Icon
+          name="down"
+          className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <ul className="menu-drop absolute top-[calc(100%+1.25rem)] left-1/2 -ml-60 grid w-120 grid-cols-2 gap-1 rounded-3xl bg-paper p-3 text-ink">
+          {CUISINES.map((cuisine) => (
+            <li key={cuisine}>
+              <Link
+                href={`/?cuisine=${encodeURIComponent(cuisine)}#restaurants`}
+                className="turns flex items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-yolk hover:text-matcha"
+                onClick={() => setOpen(false)}
+              >
+                <Plate name={CUISINE_DISH[cuisine]} className="plate size-12" />
+                {cuisine}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function BottomBar({ path }: { path: string }) {
+  return (
+    <nav
+      aria-label="Main, bottom"
+      className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto grid w-[calc(100%-1.5rem)] max-w-md grid-cols-4 rounded-full border-2 border-[#fff4e63d] bg-matcha p-1.5 text-tofu bar:hidden"
+    >
+      {PLACES.map(([href, name, icon]) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={isAt(path, href) ? "page" : undefined}
+          className="flex flex-col items-center rounded-full pt-1.5 pb-1 text-base leading-tight font-semibold transition-colors duration-300 aria-[current]:bg-yolk aria-[current]:text-matcha"
+        >
+          <Icon name={icon} />
+          {name}
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -37,8 +37,8 @@ export function ProfileFields({ values = {} }: { values?: Values }) {
           ))}
         </select>
       </Field>
-      <fieldset>
-        <legend className="font-semibold">What do you eat?</legend>
+      <fieldset className="relative">
+        <legend className="mb-1.5 font-bold">What do you eat?</legend>
         <div className="mt-1 flex flex-wrap gap-2">
           {DIETS.map(([code, label]) => (
             <Choice
@@ -52,8 +52,8 @@ export function ProfileFields({ values = {} }: { values?: Values }) {
           ))}
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="font-semibold">Any allergies?</legend>
+      <fieldset className="relative">
+        <legend className="mb-1.5 font-bold">Any allergies?</legend>
         <p className="text-base text-soft">
           Dishes that list these are never added to your cart, by you or by Genie.
         </p>
@@ -118,7 +118,7 @@ export function readProfile(form: FormData) {
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block font-semibold">{label}</span>
+      <span className="mb-1.5 block font-bold">{label}</span>
       {children}
     </label>
   );
@@ -132,14 +132,14 @@ function Choice(props: {
   checked?: boolean;
 }) {
   return (
-    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 has-checked:border-leaf has-checked:bg-leaf-tint has-checked:font-semibold has-focus-visible:outline-3 has-focus-visible:outline-turmeric">
+    <label className="relative inline-flex min-h-11 cursor-pointer items-center rounded-full border-2 border-line px-4 font-semibold transition-colors select-none hover:border-ink has-checked:border-act has-checked:bg-act has-checked:text-act-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-yolk">
       <input
         type={props.type}
         name={props.name}
         value={props.value}
         required={props.type === "radio"}
         defaultChecked={props.checked}
-        className="accent-leaf outline-none"
+        className="absolute inset-0 z-1 m-0 size-full cursor-pointer appearance-none rounded-full opacity-0"
       />
       {props.label}
     </label>

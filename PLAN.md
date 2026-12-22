@@ -173,6 +173,8 @@ No further dataset files are needed.
 
 **Checks.** 423 of 423 backend tests and 32 of 32 browser tests pass. The browser tests run 16 cases in Chrome, at desktop and phone sizes, against the real backend with a scripted model. They include automated accessibility checks on six pages.
 
+**Redesign, 2026-12-23.** Every page was redrawn around a five-colour palette (Spicy Ember, Noodle Cream, Matcha Leaf, Yolk Blaze, Tofu Silk): a floating toolbar, a coloured opening panel on each page, a turning wheel of suggested dishes, a drawing for each of the 46 dishes, light mode by default and a dark mode switch. Nothing in the backend changed. 38 of 38 browser tests pass. The accessibility checks now cover checkout and seven pages in both modes, and sideways scrolling is checked at four widths.
+
 | Acceptance criterion | State |
 | --- | --- |
 | Responsive pages for every listed area | Met |

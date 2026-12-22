@@ -2,8 +2,8 @@ import type { VegType } from "@/lib/types";
 
 const FOOD = {
   veg: ["Vegetarian", "#1c7a3c"],
-  egg: ["Contains egg", "#b7791f"],
-  nonveg: ["Non-vegetarian", "#b92e1c"],
+  egg: ["Contains egg", "#a86509"],
+  nonveg: ["Non-vegetarian", "#b92812"],
 } as const;
 
 /** The square-and-dot mark printed on food packets in India. */
@@ -12,16 +12,7 @@ export function VegMark({ type }: { type: VegType }) {
   return (
     <svg viewBox="0 0 16 16" className="size-4 shrink-0" role="img" aria-label={label}>
       <title>{label}</title>
-      <rect
-        x="1"
-        y="1"
-        width="14"
-        height="14"
-        rx="1.5"
-        fill="#fff"
-        stroke={colour}
-        strokeWidth="2"
-      />
+      <rect x="1" y="1" width="14" height="14" rx="2" fill="#fff" stroke={colour} strokeWidth="2" />
       {type === "nonveg" ? (
         <path d="M8 4.2 12 11.4H4Z" fill={colour} />
       ) : (
@@ -34,34 +25,39 @@ export function VegMark({ type }: { type: VegType }) {
 export function Spice({ level }: { level: number }) {
   if (level === 0) return <span>Not spicy</span>;
   return (
-    <span className="inline-flex items-center gap-1">
-      <span className="inline-flex gap-0.5" aria-hidden>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <span
+    <span className="inline-flex items-center">
+      <svg viewBox="0 0 62 14" className="h-3.5 w-auto" aria-hidden>
+        {[0, 1, 2, 3, 4].map((n) => (
+          <path
             key={n}
-            className={`h-3 w-1.5 -skew-x-12 rounded-full ${n <= level ? "bg-chilli" : "bg-line"}`}
+            d="M1.500 3.500C3.500 2 6 3 6.500 5.500c.6 3 2 5 4.500 6.500C5.500 13 1 9.500 1.500 3.500ZM3 3 3.500.8"
+            transform={`translate(${n * 12.4} 0)`}
+            className={n < level ? "fill-ember stroke-ember" : "fill-line stroke-line"}
+            strokeWidth="1"
+            strokeLinecap="round"
           />
         ))}
-      </span>
+      </svg>
       <span className="sr-only">Spice {level} out of 5</span>
     </span>
   );
 }
 
-export function Logo({ light = false }: { light?: boolean }) {
+/** The wordmark. A leaf grows where the dot of the "i" would be. */
+export function Logo() {
   return (
-    <span className="inline-flex items-center gap-2 font-display text-xl font-bold">
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden>
-        <path
-          d="M16 29V9"
-          stroke={light ? "#fff" : "#1c5a3c"}
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        <path d="M16 20c-7 0-10-3-10-8 6 0 10 2 10 8Z" fill={light ? "#fff" : "#1c5a3c"} />
-        <path d="M16 14c0-6 4-10 11-10 0 7-4 10-11 10Z" fill="#f3b61f" />
-      </svg>
-      Twiggy Genie
+    <span
+      aria-hidden
+      className="font-display text-[1.35rem] leading-none sm:text-[1.65rem] font-black tracking-[-0.07em] whitespace-nowrap"
+    >
+      tw
+      <span className="relative inline-block">
+        ı
+        <svg viewBox="0 0 20 20" className="absolute -top-[0.13em] left-[0.02em] size-[0.52em]">
+          <path d="M3 18C1 7 7 1 19 2c0 11-6 17-16 16Z" fill="var(--color-yolk)" />
+        </svg>
+      </span>
+      ggy genie
     </span>
   );
 }

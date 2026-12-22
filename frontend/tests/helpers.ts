@@ -28,14 +28,17 @@ export const test = base.extend<{ user: Page }>({
 export { expect };
 
 export const DOSA = "Mysore Masala Dosa";
-export const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
 
-/** The cart: beside the page on a desktop, in a sheet on a phone. */
+/** The cart opens over the page, from the toolbar. */
 export async function cart(page: Page) {
-  if (wide(page)) return page.getByRole("complementary", { name: "Your cart" });
   const sheet = page.getByRole("dialog", { name: "Your cart" });
   if (!(await sheet.isVisible())) await page.getByRole("button", { name: /^Cart/ }).click();
   return sheet;
+}
+
+export async function closeCart(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Your cart" })).toHaveCount(0);
 }
 
 export async function addDosa(page: Page) {

@@ -39,8 +39,10 @@ export function SignIn() {
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-md space-y-5">
-      <h2 className="text-3xl font-bold">{joining ? "Create your account" : "Sign in"}</h2>
+    <form onSubmit={(e) => void submit(e)} className="mx-auto w-full max-w-md space-y-5">
+      <h2 key={String(joining)} className="slide text-5xl">
+        {joining ? "Create your account" : "Sign in"}
+      </h2>
       <Field label="Email">
         <input name="email" type="email" className="field" required autoComplete="email" />
       </Field>
@@ -71,14 +73,14 @@ export function SignIn() {
         </>
       )}
       {error && <Failed text={error} />}
-      <button type="submit" className="button-main w-full" disabled={busy}>
+      <button type="submit" className="button-main min-h-14 w-full" disabled={busy}>
         {busy ? "One moment…" : joining ? "Create account" : "Sign in"}
       </button>
       <p className="text-center">
         {joining ? "Already have an account?" : "New here?"}{" "}
         <button
           type="button"
-          className="font-semibold text-leaf underline underline-offset-2"
+          className="link"
           onClick={() => {
             setJoining(!joining);
             setError(null);

@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { Icon } from "@/components/icons";
+import { Plate } from "@/components/plate";
+import { Stage } from "@/components/stage";
 import { Tracker } from "@/components/tracker";
 import { Failed, Loading } from "@/components/states";
 import { api, ApiError, events, message } from "@/lib/api";
@@ -62,8 +65,13 @@ export default function Page({
   const { order, setOrder, error, live } = useOrder(id);
   const { tell } = useShop();
   const [cancelling, setCancelling] = useState(false);
-  if (error) return <Failed text={error} />;
-  if (!order) return <Loading what="your order" />;
+  if (error || !order) {
+    return (
+      <Stage tone="matcha" title="Your order">
+        {error ? <Failed text={error} /> : <Loading what="your order" />}
+      </Stage>
+    );
+  }
 
   async function cancel() {
     setCancelling(true);
@@ -76,53 +84,56 @@ export default function Page({
     }
   }
 
+  const title =
+    isNew && order.status === "PLACED" ? "Order placed. Thank you!" : STATUS_TEXT[order.status];
   return (
     <>
-      <Link href="/orders" className="text-leaf underline underline-offset-2">
-        All orders
-      </Link>
-      <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
-        {isNew && order.status === "PLACED"
-          ? "Order placed. Thank you!"
-          : STATUS_TEXT[order.status]}
-      </h1>
-      <p className="mt-1 text-lg">
-        {order.restaurant_name}
-        {order.estimated_delivery_at && (
-          <>
-            , arriving around <strong>{time(order.estimated_delivery_at)}</strong>
-          </>
-        )}
-      </p>
-      {!finished(order) && (
-        <p role="status" className="text-base text-soft">
-          {live ? "This page updates by itself." : "Reconnecting to live updates…"}
+      <Stage tone="matcha" title={title}>
+        <p className="mt-3 text-xl">
+          {order.restaurant_name}
+          {order.estimated_delivery_at && !finished(order) && (
+            <>
+              , arriving around{" "}
+              <strong className="text-yolk">{time(order.estimated_delivery_at)}</strong>
+            </>
+          )}
         </p>
-      )}
-
-      <div className="mt-6 grid gap-8 md:grid-cols-2">
+        {!finished(order) && (
+          <p role="status" className="text-soft">
+            {live ? "This page updates by itself." : "Reconnecting to live updates…"}
+          </p>
+        )}
         <Tracker order={order} />
-        <section>
-          <h2 className="text-xl font-bold">What you ordered</h2>
-          <ul className="mt-2">
+      </Stage>
+
+      <div className="grid gap-x-16 gap-y-10 px-1 pt-12 sm:px-8 bar:grid-cols-[minmax(0,1fr)_22rem] bar:px-12">
+        <section className="slip px-5 sm:px-8">
+          <h2 className="text-3xl">What you ordered</h2>
+          <ul className="mt-4">
             {order.items.map((item) => (
-              <li key={item.dish_id} className="flex items-baseline">
-                <span>
+              <li
+                key={item.dish_id}
+                className="turns grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-4 py-2 text-xl"
+              >
+                <Plate name={item.name} className="plate" />
+                <span className="leading-tight font-semibold">
                   {item.quantity} × {item.name}
                 </span>
-                <span className="leader" aria-hidden />
                 <span className="tabular-nums">{rupees(item.unit_price * item.quantity)}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 flex justify-between border-t border-dashed border-line pt-3 text-xl font-bold">
+          <p className="mt-3 flex items-baseline justify-between border-t-3 border-dotted border-ink pt-4 text-3xl font-extrabold">
             <span>Total</span>
             <span className="tabular-nums">{rupees(order.total)}</span>
           </p>
-          <p className="mt-4 text-base text-soft">
-            To {order.delivery_address.label}: {order.delivery_address.line1},{" "}
-            {order.delivery_address.city}
-            <br />
+        </section>
+        <section className="px-3 sm:px-0">
+          <h2 className="text-3xl">Going to {order.delivery_address.label}</h2>
+          <p className="mt-3 text-xl leading-snug">
+            {order.delivery_address.line1}, {order.delivery_address.city}
+          </p>
+          <p className="mt-3 text-soft">
             Ordered {date(order.placed_at)} at {time(order.placed_at)}
             <br />
             Order number {order.order_id.slice(0, 8).toUpperCase()}
@@ -130,13 +141,16 @@ export default function Page({
           {order.can_cancel && (
             <button
               type="button"
-              className="button-plain mt-4 text-chilli"
+              className="button-plain mt-6"
               disabled={cancelling}
               onClick={() => void cancel()}
             >
               {cancelling ? "Cancelling…" : "Cancel this order"}
             </button>
           )}
+          <Link href="/orders" className="link mt-8 flex w-fit items-center gap-2">
+            <Icon name="left" className="size-5" /> All orders
+          </Link>
         </section>
       </div>
     </>

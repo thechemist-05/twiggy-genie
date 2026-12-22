@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { addDosa, cart, DOSA, expect, orders, PASSWORD, test } from "./helpers";
 
 test("join, sign out and sign in again", async ({ page }, info) => {
@@ -46,10 +47,10 @@ test("search and filters narrow the list and survive a reload", async ({ user })
   const status = user.getByText(/restaurants? ha(s|ve) dishes that fit/);
   await expect(status).toBeVisible();
   const before = await status.textContent();
-  await user.getByLabel("Cuisine").selectOption("Desserts");
+  await user.getByRole("radio", { name: "Desserts" }).click();
   await expect(status).not.toHaveText(String(before));
   await user.reload();
-  await expect(user.getByLabel("Cuisine")).toHaveValue("Desserts");
+  await expect(user.getByRole("radio", { name: "Desserts" })).toBeChecked();
   await user.getByLabel("Search dishes and restaurants").fill("zzzz");
   await user.getByRole("button", { name: "Search" }).click();
   await expect(user.getByText("No restaurant has a dish that fits.")).toBeVisible();
@@ -158,12 +159,12 @@ test("an order can be cancelled, and becomes the usual only if it is not", async
 
 test("settings are saved, and an unlisted allergy stops ordering", async ({ user }) => {
   await user.goto("/settings");
-  await user.getByLabel("City").first().selectOption("Mumbai");
+  await user.getByRole("combobox", { name: "City" }).first().selectOption("Mumbai");
   await user.getByLabel("Another allergy").fill("sesame");
   await user.getByRole("button", { name: "Save changes" }).click();
   await expect(user.getByText("Saved.")).toBeVisible();
   await user.reload();
-  await expect(user.getByLabel("City").first()).toHaveValue("Mumbai");
+  await expect(user.getByRole("combobox", { name: "City" }).first()).toHaveValue("Mumbai");
   await expect(user.getByLabel("Another allergy")).toHaveValue("sesame");
   await expect(user.getByLabel("Peanut")).toBeChecked();
   await user.goto("/");
@@ -180,18 +181,71 @@ test("settings are saved, and an unlisted allergy stops ordering", async ({ user
   await expect(user.getByText("12, 4th Cross")).toHaveCount(0);
 });
 
-test("no page has accessibility faults or scrolls sideways", async ({ user }) => {
-  await addDosa(user);
-  for (const path of ["/", "/restaurants/R001", "/genie", "/orders", "/settings", "/welcome"]) {
-    await user.goto(path);
-    await user.waitForLoadState("networkidle");
-    const { violations } = await new AxeBuilder({ page: user })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(violations.map((v) => `${path} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-    const extra = await user.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(extra, path).toBeLessThanOrEqual(0);
-  }
+test("the wheel brings the next suggestion forward and adds it", async ({ user }) => {
+  await user.goto("/");
+  const wheel = user.getByRole("group", { name: "Suggested dishes" });
+  const add = wheel.getByRole("button", { name: /^Add / });
+  const first = await add.getAttribute("aria-label");
+  await wheel.getByRole("button", { name: "Next suggestion" }).click();
+  await expect(add).not.toHaveAttribute("aria-label", String(first));
+  await wheel.getByRole("button", { name: "Previous suggestion" }).click();
+  await expect(add).toHaveAttribute("aria-label", String(first));
+  await add.click();
+  await expect(wheel.getByLabel("1 in cart")).toBeVisible();
+  await expect(user.getByRole("button", { name: "Cart, 1 item" })).toBeVisible();
 });
+
+test("pages are light until dark is chosen, and the choice is kept", async ({ user }) => {
+  await user.emulateMedia({ colorScheme: "dark" }); // the system setting does not decide
+  await user.goto("/");
+  const page = user.locator("html");
+  await expect(page).toHaveCSS("background-color", "rgb(255, 244, 230)");
+  await user.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page).toHaveCSS("background-color", "rgb(1, 23, 13)");
+  await user.goto("/settings");
+  await expect(page).toHaveCSS("background-color", "rgb(1, 23, 13)");
+  await user.getByRole("switch", { name: "Use the dark colours" }).click();
+  await expect(page).toHaveCSS("background-color", "rgb(255, 244, 230)");
+  await expect(user.getByRole("switch", { name: "Dark mode" })).not.toBeChecked();
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`no page has accessibility faults or scrolls sideways in ${theme}`, async ({ user }) => {
+    test.setTimeout(90_000);
+    await user.addInitScript((t) => localStorage.setItem("twiggy_theme", t), theme);
+    // Faults are looked for in the page as it stands once everything has arrived.
+    await user.emulateMedia({ reducedMotion: "reduce" });
+    await addDosa(user);
+    await (await cart(user)).getByRole("button", { name: "Review order" }).click();
+    await expect(user.getByRole("button", { name: /^Place order/ })).toBeVisible();
+    await faultless(user, "checkout");
+    await user.getByRole("button", { name: /^Place order/ }).click();
+    await expect(user.getByRole("heading", { name: /Order placed/ })).toBeVisible();
+    const order = new URL(user.url()).pathname;
+    await addDosa(user);
+    const pages = ["/", "/restaurants/R001", "/genie", "/orders", order, "/settings", "/welcome"];
+    for (const path of pages) {
+      await user.goto(path);
+      await expect(user.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(user.getByText(/^Loading/)).toHaveCount(0);
+      await faultless(user, path);
+      for (const width of [320, 820, 1180]) {
+        await user.setViewportSize({ width, height: 900 });
+        const extra = await user.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(extra, `${path} at ${width}`).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}
+
+async function faultless(page: Page, where: string) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const faults = violations.flatMap((v) =>
+    v.nodes.map((n) => `${where} ${v.id}: ${n.html} ${n.failureSummary}`),
+  );
+  expect(faults).toEqual([]);
+}

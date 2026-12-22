@@ -8,13 +8,14 @@ import { allergenName, rupees } from "@/lib/format";
 import { useShop } from "@/lib/shop";
 import type { Cart, Order, Preview } from "@/lib/types";
 import { Dialog } from "./dialog";
-import { Quantity } from "./dish-row";
+import { Quantity } from "./dish";
 import { VegMark } from "./marks";
+import { Plate } from "./plate";
 import { Failed, Loading } from "./states";
 
 function Bill({ of }: { of: Pick<Cart, "subtotal" | "charges" | "total"> }) {
   return (
-    <dl className="mt-3 border-t border-dashed border-line pt-3">
+    <dl className="mt-3 border-t-3 border-dotted border-ink pt-3">
       {of.charges.length > 0 && (
         <>
           <Line label="Dishes" amount={of.subtotal} />
@@ -23,7 +24,7 @@ function Bill({ of }: { of: Pick<Cart, "subtotal" | "charges" | "total"> }) {
           ))}
         </>
       )}
-      <div className="flex justify-between text-xl font-bold">
+      <div className="flex items-baseline justify-between text-2xl font-extrabold">
         <dt>Total</dt>
         <dd className="tabular-nums">{rupees(of.total)}</dd>
       </div>
@@ -46,44 +47,68 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
   if (!cart) return <Loading what="your cart" />;
   if (!cart.restaurant || cart.items.length === 0) {
     return (
-      <p className="text-soft">
-        Nothing here yet. Add a dish, or ask Genie to pick something for you.
-      </p>
+      <div className="slip px-6 text-center">
+        <svg viewBox="0 0 200 200" className="mx-auto mb-4 w-32" aria-hidden>
+          <circle cx="100" cy="100" r="99" className="fill-ember" />
+          <circle
+            cx="100"
+            cy="100"
+            r="89"
+            fill="none"
+            className="stroke-cream"
+            strokeWidth="6"
+            strokeDasharray="6.4 9.13"
+          />
+          <circle cx="100" cy="100" r="79" className="fill-tofu" />
+        </svg>
+        <p className="text-xl font-bold">Nothing here yet</p>
+        <p className="mt-1 text-balance text-soft">
+          Add a dish, or ask Genie to pick something for you.
+        </p>
+      </div>
     );
   }
   return (
     <div>
-      <p>
-        <Link
-          href={`/restaurants/${cart.restaurant.restaurant_id}`}
-          onClick={onLeave}
-          className="font-semibold text-leaf underline decoration-line underline-offset-4 hover:decoration-leaf"
-        >
-          {cart.restaurant.name}
-        </Link>
-        {cart.eta_minutes !== null && (
-          <span className="block text-base text-soft">About {cart.eta_minutes} minutes</span>
-        )}
-      </p>
-      <ul className="mt-2 divide-y divide-line">
-        {cart.items.map((item) => (
-          <li key={item.dish_id} className="flex items-center gap-2 py-3">
-            <VegMark type={item.veg_type} />
-            <span className="min-w-0 flex-1 leading-snug">
-              {item.name}
-              <span className="block text-base text-soft tabular-nums">
-                {rupees(item.line_total)}
+      <div className="slip px-5 sm:px-6">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <Link
+            href={`/restaurants/${cart.restaurant.restaurant_id}`}
+            onClick={onLeave}
+            className="link text-xl"
+          >
+            {cart.restaurant.name}
+          </Link>
+          {cart.eta_minutes !== null && (
+            <span className="text-soft">About {cart.eta_minutes} minutes</span>
+          )}
+        </p>
+        <ul className="mt-3">
+          {cart.items.map((item) => (
+            <li
+              key={item.dish_id}
+              className="turns grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-3 py-2.5"
+            >
+              <Plate name={item.name} className="plate" />
+              <span className="leading-tight">
+                <span className="flex gap-1.5 font-bold">
+                  <span className="mt-0.5">
+                    <VegMark type={item.veg_type} />
+                  </span>
+                  {item.name}
+                </span>
+                <span className="text-soft tabular-nums">{rupees(item.line_total)}</span>
               </span>
-            </span>
-            <Quantity dishId={item.dish_id} name={item.name} value={item.quantity} />
-          </li>
-        ))}
-      </ul>
-      <Bill of={cart} />
+              <Quantity dishId={item.dish_id} name={item.name} value={item.quantity} />
+            </li>
+          ))}
+        </ul>
+        <Bill of={cart} />
+      </div>
       <Warnings of={cart.warnings} />
       <button
         type="button"
-        className="button-main mt-4 w-full"
+        className="button-main mt-5 min-h-14 w-full"
         disabled={busy}
         onClick={() => setReviewing(true)}
       >
@@ -91,7 +116,7 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
       </button>
       <button
         type="button"
-        className="button mt-1 w-full text-soft hover:text-ink"
+        className="mt-3 block w-full py-2 text-center text-soft underline-offset-4 hover:text-ink hover:underline"
         disabled={busy}
         onClick={() => void change(() => api.delete<Cart>("/cart"))}
       >
@@ -113,7 +138,7 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
 function Warnings({ of }: { of: { code: string; message: string }[] }) {
   if (of.length === 0) return null;
   return (
-    <ul className="mt-3 space-y-1 rounded-lg bg-turmeric-tint p-3 text-base">
+    <ul className="mt-4 space-y-1 rounded-2xl bg-yolk px-4 py-3 leading-snug font-semibold text-matcha">
       {of.map((w) => (
         <li key={w.code + w.message}>{w.message}</li>
       ))}
@@ -189,19 +214,20 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
       {!preview && !error && <Loading what="the final price and time" />}
       {preview && !second && (
         <>
-          <p className="font-semibold">{preview.restaurant.name}</p>
-          <ul className="mt-2">
-            {preview.items.map((item) => (
-              <li key={item.dish_id} className="flex items-baseline">
-                <span>
-                  {item.quantity} × {item.name}
-                </span>
-                <span className="leader" aria-hidden />
-                <span className="tabular-nums">{rupees(item.line_total)}</span>
-              </li>
-            ))}
-          </ul>
-          <Bill of={preview} />
+          <div className="slip px-5 sm:px-6">
+            <p className="text-xl font-bold">{preview.restaurant.name}</p>
+            <ul className="mt-2">
+              {preview.items.map((item) => (
+                <li key={item.dish_id} className="flex items-baseline justify-between gap-4 py-0.5">
+                  <span>
+                    {item.quantity} × {item.name}
+                  </span>
+                  <span className="tabular-nums">{rupees(item.line_total)}</span>
+                </li>
+              ))}
+            </ul>
+            <Bill of={preview} />
+          </div>
           <div className="mt-4">
             {profile && profile.addresses.length > 1 ? (
               <label className="block">
@@ -239,7 +265,7 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
           <Warnings of={preview.warnings} />
           <button
             type="button"
-            className="button-main mt-5 w-full"
+            className="button-main mt-6 min-h-14 w-full"
             disabled={placing}
             onClick={() => void place(preview.confirmation_id)}
           >
@@ -250,18 +276,18 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
       {preview && second && (
         <>
           <p>
-            This order comes to <strong>{rupees(preview.total)}</strong>. Orders this large need a
-            second yes, so nothing is ordered by accident.
+            This order comes to <strong className="text-hot">{rupees(preview.total)}</strong>.
+            Orders this large need a second yes, so nothing is ordered by accident.
           </p>
           <button
             type="button"
-            className="button-main mt-5 w-full"
+            className="button-main mt-6 min-h-14 w-full"
             disabled={placing}
             onClick={() => void place(second)}
           >
             {placing ? "Placing…" : `Yes, order for ${rupees(preview.total)}`}
           </button>
-          <button type="button" className="button-plain mt-2 w-full" onClick={onClose}>
+          <button type="button" className="button-plain mt-3 min-h-14 w-full" onClick={onClose}>
             Go back
           </button>
         </>

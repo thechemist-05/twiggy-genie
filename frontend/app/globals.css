@@ -1,75 +1,404 @@
 @import "tailwindcss";
 
+/*
+ * The palette: Spicy Ember, Noodle Cream, Matcha Leaf, Yolk Blaze and Tofu Silk. Pages are Tofu,
+ * raised paper is Cream, text is Matcha. Each page opens on a "stage" in one full colour.
+ */
 @theme {
-  --color-page: #f4f7f2;
-  --color-card: #ffffff;
-  --color-ink: #15251c;
-  --color-soft: #536459;
-  --color-line: #d5dfd4;
-  --color-leaf: #1c5a3c;
-  --color-leaf-deep: #123f2a;
-  --color-leaf-tint: #e2eee3;
-  --color-turmeric: #f3b61f;
-  --color-turmeric-tint: #fdf1cf;
-  --color-chilli: #b92e1c;
-  --color-chilli-tint: #fbe7e2;
-  --font-display: var(--font-bricolage), sans-serif;
-  --font-sans: var(--font-mukta), system-ui, sans-serif;
+  --color-ember: #ee3f24;
+  --color-cream: #ffefcb;
+  --color-matcha: #023820;
+  --color-yolk: #f9a11b;
+  --color-tofu: #fff4e6;
+
+  --font-display: var(--font-hepta), "Rockwell", serif;
+  --font-sans: var(--font-anek), var(--font-anek-hindi), system-ui, sans-serif;
+  --ease-swing: cubic-bezier(0.3, 0.9, 0.25, 1);
+  --breakpoint-bar: 70rem;
+}
+/* Inline, so that a stage can change these for everything inside it. */
+@theme inline {
+  --color-page: var(--page);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-hot: var(--hot);
+  --color-act: var(--act);
+  --color-act-ink: var(--act-ink);
+}
+
+:root,
+:root dialog {
+  color-scheme: light;
+  --page: #fff4e6;
+  --paper: #ffefcb;
+  --ink: #023820;
+  --soft: #46614f;
+  --line: #02382029;
+  --hot: #b92812; /* Ember, darkened until small text is readable on Cream */
+  --act: #023820;
+  --act-ink: #fff4e6;
+  --act-over: #f9a11b;
+  --act-over-ink: #023820;
+  --stage-matcha: #023820;
+  --stage-paper: #ffefcb;
+}
+[data-theme="dark"],
+[data-theme="dark"] dialog {
+  color-scheme: dark;
+  --page: #01170d;
+  --paper: #042c1a;
+  --ink: #fff4e6;
+  --soft: #b9c9b6;
+  --line: #fff4e62e;
+  --hot: #ff9478;
+  --act: #f9a11b;
+  --act-ink: #023820;
+  --act-over: #fff4e6;
+  --act-over-ink: #023820;
+  --stage-matcha: #06422a;
+  --stage-paper: #042c1a;
 }
 
 @layer base {
   html {
-    color-scheme: light;
-    background: var(--color-page);
-    color: var(--color-ink);
+    background: var(--page);
+    color: var(--ink);
+    scroll-padding-top: 7rem;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
-    font-size: 1.0625rem;
-    line-height: 1.5;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    font-weight: 450;
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    line-height: 1.15;
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.045em;
     text-wrap: balance;
   }
   button:not(:disabled),
-  summary {
+  summary,
+  select {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-turmeric);
-    outline-offset: 2px;
+    outline: 3px solid var(--color-yolk);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-yolk);
+    color: var(--color-matcha);
   }
 }
 
 @layer components {
+  /* The page's opening panel. Its colours are fixed, so one stage looks the same in both modes. */
+  .stage {
+    position: relative;
+    overflow: clip;
+    border-radius: 1.75rem;
+    background: var(--stage);
+    color: var(--stage-ink);
+    animation: unroll 700ms var(--ease-swing) both;
+  }
+  [data-tone="matcha"] {
+    --stage: var(--stage-matcha);
+    --stage-ink: #fff4e6;
+  }
+  [data-tone="ember"] {
+    --stage: #ee3f24;
+    --stage-ink: #fff4e6;
+  }
+  [data-tone="yolk"] {
+    --stage: #f9a11b;
+    --stage-ink: #023820;
+  }
+  [data-tone="paper"] {
+    --stage: var(--stage-paper);
+    --stage-ink: var(--ink);
+    --knob: var(--act);
+    --knob-ink: var(--act-ink);
+  }
+
+  /* Yolk is a light ground and Matcha a dark one in both modes, so what stands on them follows. */
+  .stage[data-tone="yolk"] {
+    color-scheme: light;
+    --page: #fff4e6;
+    --paper: #ffefcb;
+    --ink: #023820;
+    --soft: #023820;
+    --line: #02382047;
+    --hot: #b92812;
+    --act: #023820;
+    --act-ink: #fff4e6;
+    --act-over: #fff4e6;
+    --act-over-ink: #023820;
+  }
+  .stage[data-tone="matcha"] {
+    --ink: #fff4e6;
+    --soft: #b9c9b6;
+    --line: #fff4e647;
+    --hot: #ff9478;
+    --act: #f9a11b;
+    --act-ink: #023820;
+    --act-over: #fff4e6;
+    --act-over-ink: #023820;
+  }
+
+  .condensed {
+    font-stretch: 78%;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.005em;
+    line-height: 1;
+  }
   .button,
   .button-main,
   .button-plain {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold transition-colors disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-center text-xl;
+    font-stretch: 78%;
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: 1;
+    padding-top: 0.12em; /* optical centre of capitals */
+    transition:
+      background-color 180ms,
+      color 180ms,
+      border-color 180ms,
+      transform 180ms var(--ease-swing);
+  }
+  :is(.button, .button-main, .button-plain):active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  :is(.button, .button-main, .button-plain):disabled {
+    opacity: 0.5;
   }
   .button-main {
-    @apply bg-leaf text-white hover:bg-leaf-deep;
+    background: var(--act);
+    color: var(--act-ink);
+  }
+  .button-main:hover:not(:disabled) {
+    background: var(--act-over);
+    color: var(--act-over-ink);
   }
   .button-plain {
-    @apply border border-line bg-card text-ink hover:border-leaf;
+    border: 2px solid currentColor;
+  }
+  .button-plain:hover:not(:disabled) {
+    background: var(--act);
+    border-color: var(--act);
+    color: var(--act-ink);
+  }
+  .small {
+    @apply min-h-10 px-4 text-lg;
+  }
+  .link {
+    @apply font-semibold underline decoration-2 underline-offset-4;
+    text-decoration-color: var(--color-yolk);
+    transition: text-decoration-color 180ms;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
   }
   .field {
-    @apply block min-h-11 w-full rounded-lg border border-line bg-card px-3 placeholder:text-soft;
+    @apply block min-h-13 w-full rounded-2xl border-2 px-4;
+    border-color: var(--line);
+    background: var(--page);
+    color: var(--ink);
+    transition: border-color 180ms;
   }
-  /* A printed menu: name, dots, price. */
-  .leader {
-    @apply mx-2 min-w-4 flex-1 translate-y-[-0.35em] border-b-2 border-dotted border-line;
+  .field:hover,
+  .field:focus {
+    border-color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+  .chip {
+    @apply inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-base font-semibold;
+    background: #fff4e6;
+    color: #023820;
+  }
+
+  /* An order slip torn off a pad. */
+  .slip {
+    --bite: 7px;
+    background: var(--paper);
+    padding-block: calc(var(--bite) + 1.25rem);
+    mask:
+      radial-gradient(circle at 50% 0, #0000 var(--bite), #000 calc(var(--bite) + 0.5px)) 50% 0 /
+        calc(var(--bite) * 3) 51% repeat-x,
+      radial-gradient(circle at 50% 100%, #0000 var(--bite), #000 calc(var(--bite) + 0.5px)) 50%
+        100% / calc(var(--bite) * 3) 51% repeat-x;
+  }
+
+  /* Plates turn a little under the hand, wherever they are. */
+  .turns .plate,
+  .plate.turns {
+    transition: rotate 700ms var(--ease-swing);
+  }
+  .turns:hover .plate,
+  .plate.turns:hover {
+    rotate: 50deg;
+  }
+
+  .letter {
+    display: inline-block;
+    animation: letter 620ms var(--ease-swing) both;
+    animation-delay: calc(260ms + var(--i) * 22ms);
+  }
+  .arrive {
+    animation: arrive 1100ms var(--ease-swing) both;
+  }
+  .slide {
+    animation: slide 420ms var(--ease-swing) both;
+  }
+  .bump {
+    animation: bump 420ms var(--ease-swing);
+  }
+  .menu-drop {
+    animation: drop 260ms var(--ease-swing) both;
+    transform-origin: top;
+  }
+
+  dialog.sheet {
+    animation: sheet 380ms var(--ease-swing) both;
+  }
+  dialog.pop {
+    animation: pop 300ms var(--ease-swing) both;
+  }
+  dialog::backdrop {
+    background: #01170db8;
+    animation: fade 240ms both;
+  }
+  dialog.sheet[data-closing] {
+    animation: sheet-out 180ms ease-in both;
+  }
+  dialog.pop[data-closing] {
+    animation: pop-out 160ms ease-in both;
+  }
+
+  .field-sizing-content {
+    field-sizing: content;
   }
 }
 
+/* Rows settle into place as they are scrolled to. Only position moves, so text stays readable. */
+@supports (animation-timeline: view()) {
+  .settle {
+    animation: settle linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+}
+
+@keyframes unroll {
+  from {
+    clip-path: inset(0 0 88% 0 round 1.75rem);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 1.75rem);
+  }
+}
+@keyframes letter {
+  from {
+    transform: translateY(105%) rotate(6deg);
+  }
+}
+@keyframes arrive {
+  from {
+    rotate: -70deg;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(calc(var(--way, 1) * 48px));
+    opacity: 0;
+  }
+}
+@keyframes bump {
+  40% {
+    scale: 1.25;
+  }
+}
+@keyframes drop {
+  from {
+    clip-path: inset(0 0 100% 0 round 1.5rem);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 1.5rem);
+  }
+}
+@keyframes settle {
+  from {
+    transform: translateY(44px);
+  }
+}
+@keyframes sheet {
+  from {
+    translate: 100% 0;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 100% 0;
+  }
+}
+@keyframes pop {
+  from {
+    translate: 0 40px;
+    opacity: 0;
+  }
+}
+@keyframes pop-out {
+  to {
+    translate: 0 30px;
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Changing between light and dark opens from the switch itself. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: spill 520ms var(--ease-swing);
+}
+@keyframes spill {
+  from {
+    clip-path: circle(0 at var(--x, 100%) var(--y, 0));
+  }
+  to {
+    clip-path: circle(150vmax at var(--x, 100%) var(--y, 0));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::view-transition-new(root) {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
