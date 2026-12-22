@@ -108,3 +108,19 @@ No further dataset files are needed.
 | At least one outside client | Met with Claude Code, connection only. Claude Desktop and Cursor not tested |
 
 **Outstanding.** An AI assistant has not yet completed an order through `/mcp`. Phase 4 does that with Genie.
+
+---
+
+## Phase 4 report (in progress)
+
+**Built.** The Genie agent: Gemini connection, tool loop over `/mcp`, saved constraints, order gate, readable tool activity, streaming replies, saved conversations and Hinglish for the fixed messages.
+
+**Checks so far.** 293 of 293 tests pass, 74 of them new. The agent tests use a scripted model that also misbehaves on purpose: it tries to place orders, ignores limits and adds unsafe dishes. The API, MCP server and database in those tests are real.
+
+| Acceptance criterion | State |
+| --- | --- |
+| Genie uses the MCP tools | Met |
+| Preview always shown, explicit approval required | Met, enforced by code |
+| Constraints kept across turns | Met in code |
+| Readable tool activity | Met |
+| Real conversations: understanding, clarifying questions, edits, Hinglish | **Not verified.** Needs a Gemini API key |

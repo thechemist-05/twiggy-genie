@@ -9,7 +9,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 1 | Architecture, schema, migrations, dataset import | **Complete** |
 | 2 | Authentication and commerce API | **Complete** |
 | 3 | MCP server | **Complete** |
-| 4 | Genie agent | Not started |
+| 4 | Genie agent | Built. Real-model test pending |
 | 5 | Security test suite | Not started |
 | 6 | Evaluation framework | Not started |
 | 7 | Web app, voice, Hinglish, tracking | Not started |
@@ -43,6 +43,13 @@ curl -s localhost:8000/api/restaurants -G -H "Authorization: Bearer $TOKEN" \
   -d max_price=300 -d min_spice=3 -d max_eta_minutes=30 | jq
 ```
 
+Set `GEMINI_API_KEY` in `.env` to use Genie, then:
+
+```bash
+curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"message":"order something spicy under 300"}'
+```
+
 **Restaurants keep India hours.** 108 of 120 open 10:00 to 23:00 and 12 open 18:00 to 02:00. Between 02:00 and 10:00 India time nothing can be ordered, and search returns nothing unless `open_only=false`. To run at any hour, set `ENFORCE_OPEN_HOURS=false`. The nine restaurants marked closed stay closed either way.
 
 ## Documents
@@ -64,6 +71,7 @@ backend/
   app/services/    commerce rules, the only place they live
   app/api/         REST routes
   app/mcp_server/  the eight MCP tools
+  app/agent/       Genie: model interface, conversation loop, order gate
   app/models/      SQLAlchemy models
   app/ingest/      dataset import
   migrations/      Alembic
@@ -72,4 +80,4 @@ data/raw/          the official dataset, unmodified
 reports/           generated import report
 ```
 
-Later phases add `backend/app/agent`, `evals/` and `frontend/`.
+Later phases add `evals/` and `frontend/`.

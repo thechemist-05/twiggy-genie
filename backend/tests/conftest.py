@@ -1,12 +1,17 @@
 """Tests run against real PostgreSQL, in a throwaway database, on a schema built by migrations."""
 
 import os
+import socket
+import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx2
 import pytest
+import uvicorn
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
@@ -19,7 +24,7 @@ from app.config import get_settings
 from app.domain.hours import IST
 from app.ingest.pipeline import Dataset, import_dataset, load_dataset
 from app.main import create_app
-from tests.helpers import Api
+from tests.helpers import Api, ScriptedModel
 
 BACKEND = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND.parent / "data" / "raw"
@@ -137,3 +142,39 @@ def edit(engine: Engine) -> Iterator[Callable[..., None]]:
     with engine.begin() as conn:
         for statement, values in reversed(undo):
             conn.execute(text(statement), values)
+
+
+@pytest.fixture(scope="session")
+def model() -> ScriptedModel:
+    return ScriptedModel()
+
+
+@pytest.fixture(scope="session")
+def server(engine: Engine, model: ScriptedModel) -> Iterator[str]:
+    """The whole application on a real port, with a scripted model in place of Gemini."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    os.environ["INTERNAL_MCP_URL"] = f"{url}/mcp"
+    get_settings.cache_clear()
+    runner = uvicorn.Server(uvicorn.Config(create_app(model), port=port, log_level="warning"))
+    thread = threading.Thread(target=runner.run, daemon=True)
+    thread.start()
+    while not runner.started:
+        assert thread.is_alive(), "server failed to start"
+        time.sleep(0.05)
+    yield url
+    runner.should_exit = True
+    thread.join(timeout=10)
+
+
+@pytest.fixture
+def token(server: str, clock: Clock) -> Callable[..., str]:
+    limiter.reset()
+
+    def create(diet: str = "nonveg", city: str = "Bengaluru", **fields: object) -> str:
+        body = {"diet": diet, "city": city, **fields}
+        return str(httpx2.post(f"{server}/api/eval/token", json=body).json()["token"])
+
+    return create

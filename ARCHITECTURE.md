@@ -99,7 +99,7 @@ Dataset ids are the primary keys, because the official tests use them. Prices ar
 
 **Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed from PLACED and ACCEPTED only.
 
-## Placing an order *(built except Genie, Phase 4)*
+## Placing an order
 
 ```mermaid
 sequenceDiagram
@@ -113,17 +113,25 @@ sequenceDiagram
   S-->>G: preview + confirmation id
   G-->>U: Cart, total, ETA. Shall I place it?
   U->>G: Yes, place it
+  Note over G: code recognises the yes, no model involved
   G->>M: place_order(confirmation id)
   M->>S: lock, re-run every check, consume id, create order
   S-->>U: Order placed
 ```
 
-## Agent *(Phase 4)*
+## Agent
 
-- A turn loads the saved constraints and recent messages, then runs a bounded tool loop.
-- Constraints are stored as structured state (`conversations.state`), so they survive long chats and language switches.
-- `place_order` is not offered to the model unless the latest user message approves the latest preview. The gate is code. The model never holds the confirmation id.
-- The provider interface has one method: messages and tool schemas in, text and tool calls out as a stream. Token counts come back with it for cost reporting.
+`app/agent/genie.py` runs one turn. It connects to `/mcp` over HTTP with the user's token, as any client does.
+
+- **Two paths.** If the message approves the waiting preview, code calls `place_order` and writes the reply. The model is not consulted. Otherwise the model runs, for at most eight steps.
+- **What the model can use.** Seven MCP tools and a local `remember_constraints`. `place_order` is never offered, and the confirmation id never appears in anything the model or the browser receives.
+- **What counts as approval.** `approval.py` accepts a message only when every word is in a small English and Hinglish vocabulary and it says yes. A bare "yes" counts only as a direct answer to the preview. "Ok" does not count. The button under a preview approves only that preview.
+- **Fixed text.** The preview, the second request above ₹2,000 and the order result are written by code, so they are always shown in full.
+- **Constraints.** Kept as data in `conversations.state`. Code adds them to every search and preview, even when the model forgets. An allergy mentioned only in chat is also checked before a dish is added.
+- **Facts.** Each step gets the real cart, the profile, the last three orders and dishes seen in the chat. The last three orders are read directly from the order service, because no MCP tool lists orders.
+- **Provider.** `provider.py` defines one `stream` method. `gemini.py` implements it with `gemini-3.8-flash`. Another model needs one more class.
+- **Closed page.** A turn runs in the background, so an approved order is finished and recorded even if the browser leaves.
+- **One process.** The check that stops two turns at once in a conversation is held in memory. Ordering safety does not depend on it.
 
 ## Risks
 

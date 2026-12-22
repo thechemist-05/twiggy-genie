@@ -7,6 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.agent.gemini import GeminiProvider
+from app.agent.provider import Provider
 from app.api.deps import SessionDep
 from app.api.routes import router
 from app.config import get_settings
@@ -14,6 +16,7 @@ from app.db import get_engine
 from app.errors import DomainError, ErrorCode
 from app.logs import RequestLog, configure_logging
 from app.mcp_server.server import build_mcp_app, build_mcp_server
+from app.services.chat import ChatService
 from app.services.order_status import OrderStatusService
 
 log = logging.getLogger(__name__)
@@ -51,10 +54,18 @@ def readyz(session: SessionDep) -> dict[str, str]:
     return {"status": "ok"}
 
 
-def create_app() -> FastAPI:
+def configured_provider() -> Provider | None:
+    settings = get_settings()
+    if settings.gemini_api_key is None:
+        return None
+    return GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+
+
+def create_app(provider: Provider | None = None) -> FastAPI:
     # Built per application: an MCP session manager can be started only once.
     mcp_server = build_mcp_server()
     mcp_app = build_mcp_app(mcp_server)
+    chat = ChatService(provider or configured_provider())
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -66,11 +77,13 @@ def create_app() -> FastAPI:
         # A mounted application's own lifespan does not run, so it is started here.
         async with mcp_server.session_manager.run():
             yield
+            await chat.close()  # turns in progress still need the MCP server
         if service:
             service.stop()
         get_engine().dispose()
 
-    app = FastAPI(title="Twiggy Genie", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Twiggy Genie", version="0.4.0", lifespan=lifespan)
+    app.state.chat = chat
     app.add_middleware(RequestLog)
     app.add_exception_handler(DomainError, on_domain_error)
     app.add_exception_handler(RequestValidationError, on_validation_error)

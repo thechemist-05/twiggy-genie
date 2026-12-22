@@ -248,7 +248,7 @@ def build_mcp_server() -> MCPServer:
         name="twiggy-genie",
         title="Twiggy Genie",
         instructions=INSTRUCTIONS,
-        version="0.3.0",
+        version="0.4.0",
         token_verifier=DatabaseTokenVerifier(),
         # Tokens come from this API, not from an OAuth server. With no resource URL the SDK does
         # not advertise one, so clients use the token they are given and do not try to sign in.

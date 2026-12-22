@@ -122,17 +122,14 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
     if distance_km(point, centre) > get_settings().delivery_radius_km * 2:
         point = centre
 
-    candidates = [
-        r
-        for r in catalog.restaurants(
-            session,
-            city=city,
-            cuisine=filters.cuisine,
-            restaurant_id=filters.restaurant_id,
-            min_rating=filters.min_rating,
-        )
-        if not (filters.open_only and closed(r, now))
-    ]
+    in_scope = catalog.restaurants(
+        session,
+        city=city,
+        cuisine=filters.cuisine,
+        restaurant_id=filters.restaurant_id,
+        min_rating=filters.min_rating,
+    )
+    candidates = [r for r in in_scope if not (filters.open_only and closed(r, now))]
     avoid = who.allergens | set(filters.exclude_allergens)
     words = _words(filters.query)
 
@@ -213,6 +210,13 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
         notes.append(
             f"The menu data does not label {', '.join(unlabelled)}. Dishes that cannot be shown "
             "to be free of it are left out."
+        )
+    left_out = [r for r in in_scope if r not in candidates]
+    if left_out and not matches:
+        hours = ", ".join(sorted({r.open_hours for r in left_out if r.is_open}))
+        notes.append(
+            f"{len(left_out)} of {len(in_scope)} restaurants in this search are closed now"
+            + (f". Hours are {hours} India time." if hours else ".")
         )
     return SearchResult(
         city=city,

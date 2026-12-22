@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     evaluation_token_hours: int = Field(default=72, gt=0)
     evaluation_tokens_per_minute: int = Field(default=120, gt=0)
     login_attempts_per_minute: int = Field(default=10, gt=0)
+
+    # Genie
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    # Where Genie reaches the MCP server. It connects over HTTP like any other client.
+    internal_mcp_url: str = "http://127.0.0.1:8000/mcp"
+    agent_max_steps: int = Field(default=8, gt=0)
+    chat_messages_per_minute: int = Field(default=20, gt=0)
 
     log_level: str = "INFO"
 

@@ -32,12 +32,17 @@ SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 Now = Annotated[datetime, Depends(get_now)]
 
 
-def get_principal(
-    session: SessionDep,
-    now: Now,
+def get_token(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> Principal:
-    return authenticate(session, credentials.credentials if credentials else "", now)
+) -> str:
+    return credentials.credentials if credentials else ""
+
+
+BearerToken = Annotated[str, Depends(get_token)]
+
+
+def get_principal(session: SessionDep, now: Now, token: BearerToken) -> Principal:
+    return authenticate(session, token, now)
 
 
 CurrentUser = Annotated[Principal, Depends(get_principal)]

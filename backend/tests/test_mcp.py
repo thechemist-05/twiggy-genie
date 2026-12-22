@@ -2,23 +2,16 @@
 
 import asyncio
 import json
-import socket
-import threading
-import time
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
 import httpx2
 import pytest
-import uvicorn
 from mcp import Client, MCPError
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
-from sqlalchemy import Engine
 
-from app.api.deps import limiter
 from app.db import transaction
-from app.main import create_app
 from app.services.order_status import advance_due_orders
 from tests.conftest import Clock
 
@@ -27,34 +20,6 @@ TOOLS = {
     "preview_order", "place_order", "track_order", "cancel_order",
 }  # fmt: skip
 MODES = ["legacy", "auto"]  # the 2025 handshake, and the 2026-07-28 revision
-
-
-@pytest.fixture(scope="module")
-def server(engine: Engine) -> Iterator[str]:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    config = uvicorn.Config(create_app(), port=port, log_level="warning")
-    runner = uvicorn.Server(config)
-    thread = threading.Thread(target=runner.run, daemon=True)
-    thread.start()
-    while not runner.started:
-        assert thread.is_alive(), "server failed to start"
-        time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}"
-    runner.should_exit = True
-    thread.join(timeout=10)
-
-
-@pytest.fixture
-def token(server: str, clock: Clock) -> Callable[..., str]:
-    limiter.reset()
-
-    def create(diet: str = "nonveg", city: str = "Bengaluru", **fields: object) -> str:
-        body = {"diet": diet, "city": city, **fields}
-        return str(httpx2.post(f"{server}/api/eval/token", json=body).json()["token"])
-
-    return create
 
 
 class Tools:

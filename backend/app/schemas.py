@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AfterValidator,
@@ -16,7 +16,7 @@ from pydantic import (
 )
 
 from app.domain.allergens import normalise_declared
-from app.domain.enums import Diet, OrderStatus, VegType
+from app.domain.enums import Diet, MessageRole, OrderStatus, VegType
 from app.domain.geo import resolve_city
 from app.errors import ErrorCode
 
@@ -328,3 +328,41 @@ class PlaceResult(BaseModel):
     confirmation_id: str | None = None
     expires_at: datetime | None = None
     total: int
+
+
+# --- Chat ---------------------------------------------------------------------------------------
+
+
+class ChatRequest(Input):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    conversation_id: uuid.UUID | None = None
+    # Set by the button under a preview: the message that showed it.
+    approve_message_id: int | None = None
+
+
+class ToolActivity(BaseModel):
+    id: int
+    name: str
+    label: str
+    status: Literal["done", "failed"]
+    summary: str
+
+
+class MessageView(BaseModel):
+    message_id: int
+    role: MessageRole
+    text: str
+    at: datetime
+    tools: list[ToolActivity]
+
+
+class ConversationSummary(BaseModel):
+    conversation_id: uuid.UUID
+    updated_at: datetime
+
+
+class ConversationView(BaseModel):
+    conversation_id: uuid.UUID
+    constraints: dict[str, Any]
+    awaiting_approval_of: int | None
+    messages: list[MessageView]

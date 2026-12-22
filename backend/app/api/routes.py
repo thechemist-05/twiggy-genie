@@ -1,6 +1,7 @@
 """REST routes. Each one calls a single service function and contains no rules of its own."""
 
 import asyncio
+import json
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -10,7 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from app.api.deps import CurrentUser, Now, SessionDep, limiter, rate_limit
+from app.api.deps import BearerToken, CurrentUser, Now, SessionDep, limiter, rate_limit
 from app.config import get_settings
 from app.db import transaction
 from app.errors import DomainError, ErrorCode
@@ -18,6 +19,9 @@ from app.schemas import (
     AddressInput,
     AddressView,
     CartView,
+    ChatRequest,
+    ConversationSummary,
+    ConversationView,
     EvalTokenRequest,
     EvalTokenResponse,
     ItemInput,
@@ -38,8 +42,11 @@ from app.schemas import (
     SessionToken,
 )
 from app.services import accounts, carts, catalog, orders
+from app.services import chat as chat_service
+from app.services.chat import ChatService
 
 router = APIRouter(prefix="/api")
+_STREAM_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 
 
 @router.post(
@@ -228,5 +235,41 @@ async def order_events(
     return StreamingResponse(
         stream(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        headers=_STREAM_HEADERS,
     )
+
+
+@router.post("/chat", tags=["genie"])
+async def chat(
+    data: ChatRequest, user: CurrentUser, token: BearerToken, request: Request
+) -> StreamingResponse:
+    """Talk to Genie. Server-Sent Events: conversation, text, tool, cart, preview, confirm_again,
+    order, and finally done or error."""
+    limiter.check(f"chat:{user.user_id}", get_settings().chat_messages_per_minute)
+    service: ChatService = request.app.state.chat
+    events = await service.send(
+        user, token, data.message, data.conversation_id, data.approve_message_id
+    )
+
+    async def stream() -> AsyncIterator[str]:
+        async for kind, body in events:
+            yield f"event: {kind}\ndata: {json.dumps(body, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers=_STREAM_HEADERS)
+
+
+@router.get("/conversations", tags=["genie"])
+def list_conversations(user: CurrentUser, session: SessionDep) -> list[ConversationSummary]:
+    return chat_service.list_conversations(session, user)
+
+
+@router.get("/conversations/{conversation_id}", tags=["genie"])
+def get_conversation(
+    conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> ConversationView:
+    return chat_service.get_conversation(session, user, conversation_id)
+
+
+@router.delete("/conversations/{conversation_id}", tags=["genie"], status_code=204)
+def delete_conversation(conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> None:
+    chat_service.delete_conversation(session, user, conversation_id)

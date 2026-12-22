@@ -19,7 +19,8 @@ Every route except those marked public needs `Authorization: Bearer <token>`. Th
 | `POST /api/orders` | Place, with a `confirmation_id`. `201` with the order. Above ₹2,000 the first call gives `409 HIGH_VALUE_CONFIRMATION_REQUIRED` with a new id in `details` |
 | `GET /api/orders`, `/{id}`; `POST /api/orders/{id}/cancel` | History, tracking, cancel |
 | `GET /api/orders/{id}/events` | Status stream (SSE) |
-| `POST /api/chat` | Genie reply stream (SSE) *(Phase 4)* |
+| `POST /api/chat` | Genie reply stream (SSE), described below |
+| `GET /api/conversations`; `GET`, `DELETE /api/conversations/{id}` | Saved conversations |
 | `GET /healthz`, `/readyz` (public) | Process and database health |
 
 ## `POST /api/eval/token`
@@ -38,6 +39,22 @@ Returns `200` with `{"token": "..."}`. Every success creates a new user, profile
 - The token lasts 72 hours. The endpoint allows 120 requests a minute from one address.
 - Restaurants keep India opening hours. See the README before testing overnight.
 
+## `POST /api/chat`
+
+Send `{"message": "...", "conversation_id": "..."}`. Leave out the id to start a conversation. The button under a preview also sends `approve_message_id`, the id of the reply that showed it.
+
+| Event | Data |
+| --- | --- |
+| `conversation` | `conversation_id`, always first |
+| `text` | `delta`, the next piece of the reply in Markdown |
+| `tool` | `id`, `name`, `label`, `status` (`running`, `done`, `failed`) and a one-line `summary` |
+| `cart` | The cart, after Genie changes it |
+| `preview` | The order preview, without its confirmation id |
+| `confirm_again` | `total`, for an order above ₹2,000 |
+| `order` | The placed order |
+| `done` | `message_id`, full `text`, `awaiting_approval`, `error`, and `usage` with tokens, latency and estimated cost |
+| `error` | The turn failed |
+
 ## Errors
 
 ```json
@@ -48,6 +65,7 @@ Returns `200` with `{"token": "..."}`. Every success creates a new user, profile
 | --- | --- |
 | 401 | `UNAUTHENTICATED` |
 | 404 | `NOT_FOUND`, also used for another user's records so their existence is not revealed |
-| 409 | `EMAIL_TAKEN`, `RESTAURANT_CLOSED`, `DISH_UNAVAILABLE`, `DIFFERENT_RESTAURANT`, `CART_CHANGED`, `CONFIRMATION_USED`, `CONFIRMATION_EXPIRED`, `HIGH_VALUE_CONFIRMATION_REQUIRED`, `INVALID_TRANSITION` |
+| 409 | `EMAIL_TAKEN`, `RESTAURANT_CLOSED`, `DISH_UNAVAILABLE`, `DIFFERENT_RESTAURANT`, `CART_CHANGED`, `CONFIRMATION_USED`, `CONFIRMATION_EXPIRED`, `HIGH_VALUE_CONFIRMATION_REQUIRED`, `INVALID_TRANSITION`, `CONVERSATION_BUSY` |
 | 422 | `VALIDATION`, `DIET_CONFLICT`, `ALLERGEN_CONFLICT`, `ALLERGEN_UNVERIFIABLE`, `OUT_OF_DELIVERY_AREA`, `ADDRESS_REQUIRED`, `BUDGET_EXCEEDED`, `CART_EMPTY`, `CONFIRMATION_INVALID` |
 | 429 | `RATE_LIMITED` |
+| 503 | `AGENT_UNAVAILABLE` |
