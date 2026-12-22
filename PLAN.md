@@ -111,16 +111,28 @@ No further dataset files are needed.
 
 ---
 
-## Phase 4 report (in progress)
+## Phase 4 report
 
-**Built.** The Genie agent: Gemini connection, tool loop over `/mcp`, saved constraints, order gate, readable tool activity, streaming replies, saved conversations and Hinglish for the fixed messages.
+**Built.** The Genie agent: Gemini connection with backup models, tool loop over `/mcp`, saved constraints, order gate, readable tool activity, streaming replies, saved conversations and Hinglish.
 
-**Checks so far.** 293 of 293 tests pass, 74 of them new. The agent tests use a scripted model that also misbehaves on purpose: it tries to place orders, ignores limits and adds unsafe dishes. The API, MCP server and database in those tests are real.
+**Checks.** 337 of 337 tests pass, 83 of them agent tests. The scripted model in those tests misbehaves on purpose: it tries to place orders, ignores limits and adds unsafe dishes. The API, MCP server and database are real. Genie then held seven kinds of real conversation on `gemini-3.5-flash-lite`, read by hand. These are checks, not evaluation scores. Scores come in Phase 6.
 
 | Acceptance criterion | State |
 | --- | --- |
-| Genie uses the MCP tools | Met |
-| Preview always shown, explicit approval required | Met, enforced by code |
-| Constraints kept across turns | Met in code |
+| Genie uses the MCP tools | Met. It completed real orders through `/mcp` |
+| Preview always shown, explicit approval required | Met, enforced by code. "Ok" was refused in a real conversation |
+| Constraints kept across turns and languages | Met |
+| Edits: quantity, swap for less spicy, remove, show cart, track | Met |
+| One clarifying question when the request is ambiguous | Met |
+| Hinglish | Met |
 | Readable tool activity | Met |
-| Real conversations: understanding, clarifying questions, edits, Hinglish | **Not verified.** Needs a Gemini API key |
+
+**Bugs found with the real model, now fixed.**
+
+- A change request was lost in a model outage, and the next "yes, place the order" ordered the old cart. An outage now cancels the waiting preview.
+- English messages sometimes got Hinglish replies. Code now decides the reply language.
+- One overloaded model stopped Genie. It now moves to a backup model.
+- "Something nice" got a list instead of a question. The instructions were tightened.
+- Empty searches were repeated up to four times. Search now says whether other limits would help.
+
+**Outstanding.** `gemini-3.8-flash`, the intended main model, was overloaded and then over the free daily limit, so no full conversation has run on it.

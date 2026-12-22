@@ -58,7 +58,13 @@ def configured_provider() -> Provider | None:
     settings = get_settings()
     if settings.gemini_api_key is None:
         return None
-    return GeminiProvider(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+    return GeminiProvider(
+        settings.gemini_api_key.get_secret_value(),
+        settings.gemini_model,
+        fallback_models=[
+            m.strip() for m in settings.gemini_fallback_models.split(",") if m.strip()
+        ],
+    )
 
 
 def create_app(provider: Provider | None = None) -> FastAPI:

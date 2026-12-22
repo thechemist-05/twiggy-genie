@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from app import clock
 from app.agent.genie import Commerce, Genie, TurnResult
 from app.agent.pricing import estimate_usd
-from app.agent.provider import ModelTurn, Provider, Turn, UserTurn
+from app.agent.provider import ModelTurn, Provider, Turn, Usage, UserTurn
 from app.agent.state import AgentState
 from app.config import get_settings
 from app.db import transaction
@@ -185,14 +185,16 @@ class ChatService:
                     last_reply_id=loaded.last_reply_id,
                     approve_message_id=approve_message_id,
                 )
+            used = sum(result.usage.values(), Usage())
+            costs = [estimate_usd(m, u, clock.utc_now()) for m, u in result.usage.items()]
             usage = {
-                "model": provider.model,
+                "models": sorted(result.usage),
                 "model_calls": result.model_calls,
                 "tool_calls": len(result.trace),
-                "input_tokens": result.usage.input_tokens,
-                "cached_tokens": result.usage.cached_tokens,
-                "output_tokens": result.usage.output_tokens,
-                "estimated_usd": estimate_usd(provider.model, result.usage, clock.utc_now()),
+                "input_tokens": used.input_tokens,
+                "cached_tokens": used.cached_tokens,
+                "output_tokens": used.output_tokens,
+                "estimated_usd": None if None in costs else sum(c for c in costs if c),
                 "latency_ms": round((time.perf_counter() - started) * 1000),
             }
             reply_id = await run_in_threadpool(_save, who, loaded, result, usage, clock.utc_now())

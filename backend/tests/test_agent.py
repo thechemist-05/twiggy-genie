@@ -3,6 +3,7 @@ manipulated model might try. The HTTP API, the MCP server and the database are a
 
 import asyncio
 import json
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -379,6 +380,36 @@ def test_model_outage_is_reported_and_harmless(chat: NewChat) -> None:
     c.say("hello again", "Hi!")
 
 
+def test_outage_during_a_change_voids_the_preview(chat: NewChat) -> None:
+    """Seen with the real model: the change was lost, and the next yes ordered the old cart."""
+    c = chat()
+    with_preview(c)
+    c.say("make it three", ProviderError("down", retryable=True))
+    done = c.say("yes, place the order", "Let me show you the order again.")
+    assert (c.orders, done["awaiting_approval"]) == ([], False)
+
+
+def test_outage_after_a_new_preview_still_shows_it(chat: NewChat) -> None:
+    c = chat()
+    done = c.say("dosa", [ADD], [("preview_order", {})], ProviderError("down", retryable=True))
+    assert (done["error"], done["awaiting_approval"]) == (None, True)
+    assert "Total: ₹343" in done["text"]
+
+
+@pytest.mark.parametrize(
+    ("messages", "hinglish"),
+    [(["order something spicy"], False), (["kuch spicy chahiye", "Biryani"], True),
+     (["kuch spicy chahiye", "show me the cart"], False)],
+)  # fmt: skip
+def test_reply_language_given_to_the_model(
+    chat: NewChat, model: ScriptedModel, messages: list[str], hinglish: bool
+) -> None:
+    c = chat()
+    for message in messages:
+        c.say(message, "Ok.")
+    assert ('"reply_in": "Hinglish' in model.seen[-1][0]) is hinglish
+
+
 def test_bad_tool_arguments_are_returned_to_the_model(chat: NewChat) -> None:
     c = chat()
     bad = [
@@ -505,6 +536,90 @@ def test_gemini_errors(
     with pytest.raises(ProviderError) as caught:
         collect(gemini(handler), [UserTurn("hi")])
     assert (caught.value.retryable, count) == (retryable, calls)
+
+
+def test_fallback_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        model = request.url.path.split("/")[-1].split(":")[0]
+        asked.append(model)
+        if model == "main":
+            return httpx2.Response(503, json={"error": {"code": 503, "message": "busy"}})
+        headers = {"content-type": "text/event-stream"}
+        return httpx2.Response(200, content=sse(part(text="Hello")), headers=headers)
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    provider = GeminiProvider("key", "main", fallback_models=["spare"], http_client=http)
+    *_, reply = collect(provider, [UserTurn("hi")])
+    assert (reply.text, reply.model) == ("Hello", "spare")
+    collect(provider, [UserTurn("hi")])  # the busy model is left alone for a while
+    assert asked == ["main", "spare", "spare"]
+    later = time.monotonic() + 121
+    monkeypatch.setattr("app.agent.gemini.time.monotonic", lambda: later)
+    collect(provider, [UserTurn("hi")])
+    assert asked[3:] == ["main", "spare"]
+
+
+def test_a_used_up_limit_is_left_alone_for_as_long_as_google_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        asked.append("spare" if "spare" in request.url.path else "main")
+        if asked[-1] == "main":
+            error = {"code": 429, "message": "limit", "details": [{"retryDelay": "900s"}]}
+            return httpx2.Response(429, json={"error": error})
+        headers = {"content-type": "text/event-stream"}
+        return httpx2.Response(200, content=sse(part(text="Hello")), headers=headers)
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    provider = GeminiProvider("key", "main", fallback_models=["spare"], http_client=http)
+    collect(provider, [UserTurn("hi")])
+    later = time.monotonic() + 800
+    monkeypatch.setattr("app.agent.gemini.time.monotonic", lambda: later)
+    collect(provider, [UserTurn("hi")])
+    assert asked == ["main", "spare", "spare"]
+
+
+def test_when_all_models_failed_the_one_that_recovers_is_used_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    async def no_wait(_: float) -> None: ...
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        asked.append("spare" if "spare" in request.url.path else "main")
+        if len(asked) < 4:
+            return httpx2.Response(503, json={"error": {"code": 503, "message": "busy"}})
+        headers = {"content-type": "text/event-stream"}
+        return httpx2.Response(200, content=sse(part(text="Hello")), headers=headers)
+
+    monkeypatch.setattr("app.agent.gemini.asyncio.sleep", no_wait)
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    provider = GeminiProvider("key", "main", fallback_models=["spare"], http_client=http)
+    with pytest.raises(ProviderError):
+        collect(provider, [UserTurn("hi")])
+    assert asked == ["main", "spare", "main"]
+    collect(provider, [UserTurn("hi")])  # main failed last, so the other goes first
+    collect(provider, [UserTurn("hi")])
+    assert asked[3:] == ["spare", "spare"]
+
+
+def test_slow_model_is_not_waited_for() -> None:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        if "main" in request.url.path:
+            await asyncio.sleep(5)
+        headers = {"content-type": "text/event-stream"}
+        return httpx2.Response(200, content=sse(part(text="Hello")), headers=headers)
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    provider = GeminiProvider(
+        "key", "main", fallback_models=["spare"], first_reply_seconds=0.1, http_client=http
+    )
+    assert collect(provider, [UserTurn("hi")])[-1].model == "spare"
 
 
 def test_cost_estimate() -> None:

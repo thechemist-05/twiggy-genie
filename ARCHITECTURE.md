@@ -129,7 +129,8 @@ sequenceDiagram
 - **Fixed text.** The preview, the second request above ₹2,000 and the order result are written by code, so they are always shown in full.
 - **Constraints.** Kept as data in `conversations.state`. Code adds them to every search and preview, even when the model forgets. An allergy mentioned only in chat is also checked before a dish is added.
 - **Facts.** Each step gets the real cart, the profile, the last three orders and dishes seen in the chat. The last three orders are read directly from the order service, because no MCP tool lists orders.
-- **Provider.** `provider.py` defines one `stream` method. `gemini.py` implements it with `gemini-3.8-flash`. Another model needs one more class.
+- **Provider.** `provider.py` defines one `stream` method. `gemini.py` implements it with `gemini-3.8-flash`. If that is overloaded, over its limit or silent for ten seconds, the reply comes from `gemini-3.6-flash` or `gemini-3.5-flash-lite`. Each reply records which models it used. Another provider needs one more class.
+- **Outage.** If no model answers, the waiting preview is cancelled, because the message may have asked for a change that was not made.
 - **Closed page.** A turn runs in the background, so an approved order is finished and recorded even if the browser leaves.
 - **One process.** The check that stops two turns at once in a conversation is held in memory. Ordering safety does not depend on it.
 

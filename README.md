@@ -9,7 +9,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 1 | Architecture, schema, migrations, dataset import | **Complete** |
 | 2 | Authentication and commerce API | **Complete** |
 | 3 | MCP server | **Complete** |
-| 4 | Genie agent | Built. Real-model test pending |
+| 4 | Genie agent | Complete, tested with `gemini-3.5-flash-lite` |
 | 5 | Security test suite | Not started |
 | 6 | Evaluation framework | Not started |
 | 7 | Web app, voice, Hinglish, tracking | Not started |
@@ -43,7 +43,7 @@ curl -s localhost:8000/api/restaurants -G -H "Authorization: Bearer $TOKEN" \
   -d max_price=300 -d min_spice=3 -d max_eta_minutes=30 | jq
 ```
 
-Set `GEMINI_API_KEY` in `.env` to use Genie, then:
+Set `GEMINI_API_KEY` in `.env` to use Genie. Google's free plan allows 20 requests a day on `gemini-3.8-flash` and a reply uses 2 to 5, so regular use needs billing on the key. Then:
 
 ```bash
 curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \

@@ -15,7 +15,7 @@ Rules live in the backend services, with the database as a second line. The prom
 | Password guessing, token-endpoint abuse | Rate limits by address and by account | Built, tested. Counters live in one process, so several replicas would each allow the limit |
 | Finding out which emails have accounts | Login gives the same reply and does the same hashing work. Registration does reveal a taken email | Partly closed |
 | Instructions hidden in restaurant descriptions | No response contains a description. Import also flags them, currently 8 of 120 | Built, tested in REST, MCP and the agent |
-| Agent places an order on a vague message | The model is never given `place_order`. Code places the order after checking the user's own words | Built, tested with a scripted hostile model |
+| Agent places an order on a vague message | The model is never given `place_order`. Code places the order after checking the user's own words | Built, tested with a scripted hostile model and in real conversations |
 | Secrets in logs | Bodies, tokens and confirmation ids are never logged, and validation errors omit the rejected input | Built |
 
 An outside MCP client decides for itself when to call `place_order`. The backend can require a valid preview, but it cannot see whether a person agreed. The tool descriptions say to ask, `place_order` is marked destructive, and clients such as Claude Desktop show their own approval prompt.

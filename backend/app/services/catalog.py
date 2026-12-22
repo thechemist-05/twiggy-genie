@@ -133,7 +133,10 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
     avoid = who.allergens | set(filters.exclude_allergens)
     words = _words(filters.query)
 
-    def matching(restaurants: list[Restaurant], words: list[str]) -> list[Dish]:
+    def matching(
+        restaurants: list[Restaurant], words: list[str], *, any_price_or_spice: bool = False
+    ) -> list[Dish]:
+        limits = SearchFilters() if any_price_or_spice else filters
         found = catalog.dishes(
             session,
             restaurant_ids=[r.id for r in restaurants],
@@ -141,10 +144,10 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
             jain_only=Diet.JAIN in (who.diet, filters.diet),
             exclude_allergens=avoid,
             require_known_allergens=bool(avoid),
-            min_price=filters.min_price,
-            max_price=filters.max_price,
-            min_spice=filters.min_spice,
-            max_spice=filters.max_spice,
+            min_price=limits.min_price,
+            max_price=limits.max_price,
+            min_spice=limits.min_spice,
+            max_spice=limits.max_spice,
             words=words,
         )
         # SQL narrows the rows. The shared rule has the last word on what is suitable.
@@ -217,6 +220,16 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
         notes.append(
             f"{len(left_out)} of {len(in_scope)} restaurants in this search are closed now"
             + (f". Hours are {hours} India time." if hours else ".")
+        )
+    if words and not matches and candidates:
+        # Tells a caller whether trying again with other limits could help.
+        wider = matching(candidates, words, any_price_or_spice=True)
+        notes.insert(
+            0,
+            f"{len(wider)} suitable dishes match these words but not the price, spice or time "
+            f"limits. The cheapest is ₹{min(d.price for d in wider)}."
+            if wider
+            else "No suitable dish at these restaurants matches these words at any price.",
         )
     return SearchResult(
         city=city,

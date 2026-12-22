@@ -52,7 +52,7 @@ Send `{"message": "...", "conversation_id": "..."}`. Leave out the id to start a
 | `preview` | The order preview, without its confirmation id |
 | `confirm_again` | `total`, for an order above ₹2,000 |
 | `order` | The placed order |
-| `done` | `message_id`, full `text`, `awaiting_approval`, `error`, and `usage` with tokens, latency and estimated cost |
+| `done` | `message_id`, full `text`, `awaiting_approval`, `error`, and `usage` with models used, tokens, latency and estimated cost |
 | `error` | The turn failed |
 
 ## Errors

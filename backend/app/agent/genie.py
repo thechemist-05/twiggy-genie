@@ -92,7 +92,7 @@ def _error(code: str, message: str) -> dict[str, Any]:
 class TurnResult:
     text: str
     trace: list[dict[str, Any]]
-    usage: Usage
+    usage: dict[str, Usage]  # per model
     model_calls: int
     error: str | None = None
 
@@ -111,7 +111,7 @@ class Genie:
     def __post_init__(self) -> None:
         self._text: list[str] = []
         self._trace: list[dict[str, Any]] = []
-        self._usage = Usage()
+        self._usage: dict[str, Usage] = {}
         self._model_calls = 0
         self._preview: dict[str, Any] | None = None
         self._cart: dict[str, Any] = {}
@@ -127,6 +127,9 @@ class Genie:
     ) -> TurnResult:
         """`approve_message_id` is set when the user pressed the button under a preview."""
         self._hinglish = is_hinglish(message)
+        if len(message.split()) <= 2 and not self._hinglish:  # "Biryani" could be either
+            earlier = [t.text for t in history if isinstance(t, UserTurn)]
+            self._hinglish = bool(earlier) and is_hinglish(earlier[-1])
         pending = self.state.pending
         if approve_message_id is not None:
             # A button under an old preview must not approve a newer one.
@@ -219,12 +222,19 @@ class Genie:
                 )
         except ProviderError as exc:
             log.warning("model unavailable", extra={"reason": str(exc)})
-            error = "AGENT_UNAVAILABLE"
-            await self._say(
-                "I am having trouble thinking right now. Please try again in a minute."
-                if exc.retryable
-                else "I cannot answer right now because of a setup problem on our side."
-            )
+            # A preview made in this turn shows the cart as it is now, so it can stand on its own.
+            if self._preview is None:
+                error = "AGENT_UNAVAILABLE"
+                # The message may have asked for a change that was not made, so an earlier preview
+                # may no longer be what the user wants. It needs a fresh one.
+                self.state.pending = None
+                if "".join(self._text).strip():
+                    await self._say("\n\n")
+                await self._say(
+                    "I am having trouble thinking right now. Please try again in a minute."
+                    if exc.retryable
+                    else "I cannot answer right now because of a setup problem on our side."
+                )
         if self._preview is not None and self.state.pending is not None:
             await self._show_preview()
         elif not "".join(self._text).strip():
@@ -232,7 +242,9 @@ class Genie:
         return self._finish(error)
 
     async def _ask_model(self, turns: Sequence[Turn], tools: Sequence[ToolSpec]) -> ModelTurn:
-        system = build_prompt(self.who, self.state, self._cart, self.recent_orders, self.now)
+        system = build_prompt(
+            self.who, self.state, self._cart, self.recent_orders, self.now, hinglish=self._hinglish
+        )
         self._model_calls += 1
         reply: ModelTurn | None = None
         spoken = False
@@ -246,7 +258,8 @@ class Genie:
                 await self._say(item)
         if reply is None:
             raise ProviderError("The model sent no reply", retryable=True)
-        self._usage += reply.usage
+        model = reply.model or self.provider.model
+        self._usage[model] = self._usage.get(model, Usage()) + reply.usage
         return reply
 
     async def _say(self, text: str) -> None:

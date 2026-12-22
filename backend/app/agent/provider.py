@@ -57,6 +57,7 @@ class ModelTurn:
     calls: tuple[ToolCall, ...] = ()
     usage: Usage = field(default_factory=Usage)
     native: Any = None
+    model: str = ""  # which model answered, when a provider can use more than one
 
 
 @dataclass(frozen=True)

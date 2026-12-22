@@ -139,6 +139,24 @@ def test_unlabelled_allergen_leaves_nothing_and_says_why(new_user: NewUser) -> N
     assert "sesame" in result["notes"][0]
 
 
+def test_an_empty_search_says_whether_other_limits_would_help(new_user: NewUser) -> None:
+    user = new_user(diet="nonveg")
+    ids, _ = found(user, query="butter chicken")
+    prices = {d["id"]: d["price"] for d in DISHES}
+    none, result = found(user, query="butter chicken", max_price=20)
+    assert none == set()
+    cheapest = min(prices[i] for i in ids)
+    assert result["notes"][0] == (
+        f"{len(ids)} suitable dishes match these words but not the price, spice or time limits. "
+        f"The cheapest is ₹{cheapest}."
+    )
+    _, result = found(user, query="lobster thermidor")
+    assert "at any price" in result["notes"][0]
+    veg = new_user(diet="veg")  # never hints at food the profile rules out
+    _, result = found(veg, query="butter chicken")
+    assert "at any price" in result["notes"][0]
+
+
 def test_bad_filters_are_refused(new_user: NewUser) -> None:
     user = new_user()
     for params in ({"max_price": -1}, {"city": "Atlantis"}, {"sort": "x"}, {"max_prise": 300}):
