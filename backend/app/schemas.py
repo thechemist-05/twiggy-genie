@@ -18,6 +18,7 @@ from pydantic import (
 from app.domain.allergens import normalise_declared
 from app.domain.enums import Diet, MessageRole, OrderStatus, VegType
 from app.domain.geo import resolve_city
+from app.domain.hours import aware
 from app.errors import ErrorCode
 
 City = Annotated[str, StringConstraints(max_length=80), AfterValidator(resolve_city)]
@@ -27,6 +28,8 @@ Budget = Annotated[int, Field(gt=0, le=1_000_000, strict=True)]
 Rupees = Annotated[int, Field(ge=0, le=1_000_000)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 AddressLine = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)]
+# A time without a zone is India time, like the opening hours.
+DeliveryTime = Annotated[datetime, AfterValidator(aware)]
 DishId = Annotated[str, StringConstraints(max_length=16)]
 
 
@@ -188,6 +191,8 @@ class RestaurantView(BaseModel):
     open_hours: str
     accepting_orders: bool
     closed_reason: str | None
+    taking_preorders: bool  # closed now, but an order for later is welcome
+    opens_at: datetime | None  # when it next opens, if it takes pre-orders
     distance_km: float
 
 
@@ -243,6 +248,14 @@ class CartLine(BaseModel):
     allergens: list[str]
 
 
+class ChangingOrder(BaseModel):
+    """The pre-order whose dishes are in the cart to be changed."""
+
+    order_id: uuid.UUID
+    scheduled_for: datetime
+    address_id: uuid.UUID
+
+
 class CartView(BaseModel):
     restaurant: RestaurantView | None
     items: list[CartLine]
@@ -251,6 +264,7 @@ class CartView(BaseModel):
     total: int
     eta_minutes: int | None
     warnings: list[Notice]
+    changing_order: ChangingOrder | None = None
 
 
 # --- Orders -------------------------------------------------------------------------------------
@@ -260,6 +274,31 @@ class PreviewRequest(Input):
     address_id: uuid.UUID | None = None
     # A limit the user stated for this order. Unlike the profile budget, it blocks.
     max_total: Budget | None = None
+    # Makes it a pre-order. Left out, the food comes as soon as possible.
+    deliver_at: DeliveryTime | None = None
+
+
+class RescheduleRequest(Input):
+    deliver_at: DeliveryTime
+
+
+class ChangeOrderRequest(Input):
+    # Allows whatever else is in the cart to be dropped.
+    replace_cart: bool = False
+
+
+class DeliveryDay(BaseModel):
+    date: str  # in India
+    times: list[datetime]
+
+
+class DeliveryTimes(BaseModel):
+    """The times a pre-order can be delivered at. Only days with a free time are listed."""
+
+    restaurant_id: str
+    open_hours: str
+    timezone: str
+    days: list[DeliveryDay]
 
 
 class DeliveryAddress(BaseModel):
@@ -278,6 +317,8 @@ class OrderPreview(BaseModel):
     total: int
     delivery_address: DeliveryAddress
     eta_minutes: int
+    deliver_at: datetime | None  # set for a pre-order
+    changes_order_id: uuid.UUID | None  # confirming changes this pre-order, and places no new one
     diet: Diet
     allergens_avoided: list[str]
     warnings: list[Notice]
@@ -315,7 +356,13 @@ class OrderView(BaseModel):
     placed_at: datetime
     eta_minutes: int
     estimated_delivery_at: datetime | None
+    is_preorder: bool
+    scheduled_for: datetime | None  # the delivery time the customer chose
     can_cancel: bool
+    can_change: bool  # its delivery time and dishes
+    changes_until: datetime | None  # when the restaurant receives it, while it waits
+    problem: str | None  # why it would be cancelled if it were due now
+    status_reason: str | None  # why Twiggy cancelled it, if it did
     history: list[StatusEvent]
 
 
@@ -374,6 +421,7 @@ class WeatherView(BaseModel):
 class SuggestedDish(MatchingDish):
     restaurant_name: str
     cuisine: str
+    preorder: bool  # its restaurant is closed now
 
 
 class SuggestionsView(BaseModel):
@@ -381,6 +429,37 @@ class SuggestionsView(BaseModel):
     city: str
     weather: WeatherView | None
     dishes: list[SuggestedDish]
+
+
+# --- Restaurant queue ---------------------------------------------------------------------------
+
+
+class KitchenItem(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+
+
+class KitchenOrder(BaseModel):
+    """What a kitchen needs to know. It is not told who or where the customer is."""
+
+    order_id: uuid.UUID
+    status: OrderStatus
+    is_preorder: bool
+    placed_at: datetime
+    arrives_at: datetime | None  # when it joins the active queue, while it waits
+    start_cooking_at: datetime
+    deliver_at: datetime
+    items: list[KitchenItem]
+
+
+class KitchenQueue(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    open_hours: str
+    now: datetime
+    active: list[KitchenOrder]
+    scheduled: list[KitchenOrder]
 
 
 # --- Chat ---------------------------------------------------------------------------------------

@@ -21,6 +21,7 @@ from app.agent.state import AgentState
 from app.config import get_settings
 from app.db import transaction
 from app.domain.enums import MessageRole
+from app.domain.hours import spoken
 from app.errors import DomainError, ErrorCode
 from app.models import Conversation
 from app.repositories import conversations
@@ -85,8 +86,9 @@ def _load(who: Principal, conversation_id: uuid.UUID, message: str, now: datetim
                     "restaurant_id": o.restaurant_id,
                     "items": [f"{i.quantity} x {i.name} ({i.dish_id})" for i in o.items],
                     "total": o.total,
+                    "deliver_at": spoken(o.scheduled_for) if o.scheduled_for else None,
                 }
-                for o in orders.order_history(session, who, limit=3)
+                for o in orders.order_history(session, who, now, limit=3)
             ],
             usual_orders=[
                 {

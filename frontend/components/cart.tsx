@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, ApiError, message } from "@/lib/api";
-import { allergenName, rupees } from "@/lib/format";
+import { allergenName, moment, rupees, sameMoment } from "@/lib/format";
 import { useShop } from "@/lib/shop";
-import type { Cart, Order, Preview } from "@/lib/types";
+import type { Cart, DeliveryTimes, Order, Preview } from "@/lib/types";
+import { DeliveryTime } from "./delivery-time";
 import { Dialog } from "./dialog";
 import { Quantity } from "./dish";
 import { VegMark } from "./marks";
@@ -79,8 +80,12 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
           >
             {cart.restaurant.name}
           </Link>
-          {cart.eta_minutes !== null && (
-            <span className="text-soft">About {cart.eta_minutes} minutes</span>
+          {cart.restaurant.taking_preorders ? (
+            <span className="chip bg-yolk">Pre-order</span>
+          ) : (
+            cart.eta_minutes !== null && (
+              <span className="text-soft">About {cart.eta_minutes} minutes</span>
+            )
           )}
         </p>
         <ul className="mt-3">
@@ -105,6 +110,12 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
         </ul>
         <Bill of={cart} />
       </div>
+      {cart.changing_order && (
+        <p className="mt-4 font-semibold">
+          You are changing your pre-order for {moment(cart.changing_order.scheduled_for)}. It stays
+          as it was until you save the changes.
+        </p>
+      )}
       <Warnings of={cart.warnings} />
       <button
         type="button"
@@ -112,7 +123,7 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
         disabled={busy}
         onClick={() => setReviewing(true)}
       >
-        Review order
+        {cart.restaurant.taking_preorders ? "Choose delivery time" : "Review order"}
       </button>
       <button
         type="button"
@@ -120,7 +131,7 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
         disabled={busy}
         onClick={() => void change(() => api.delete<Cart>("/cart"))}
       >
-        Empty cart
+        {cart.changing_order ? "Leave the pre-order as it was" : "Empty cart"}
       </button>
       {reviewing && (
         <Checkout
@@ -135,7 +146,7 @@ export function CartPanel({ onLeave }: { onLeave?: () => void }) {
   );
 }
 
-function Warnings({ of }: { of: { code: string; message: string }[] }) {
+export function Warnings({ of }: { of: { code: string; message: string }[] }) {
   if (of.length === 0) return null;
   return (
     <ul className="mt-4 space-y-1 rounded-2xl bg-yolk px-4 py-3 leading-snug font-semibold text-matcha">
@@ -146,27 +157,56 @@ function Warnings({ of }: { of: { code: string; message: string }[] }) {
   );
 }
 
+/** The chosen time if it is still free, or the next one after it. */
+function closest(times: DeliveryTimes, wanted: string | null): string | null {
+  const all = times.days.flatMap((d) => d.times);
+  const from = wanted ? Date.parse(wanted) : 0;
+  return all.find((t) => Date.parse(t) >= from) ?? all[0] ?? null;
+}
+
 /** Preview, then place. The backend decides whether each step is allowed. */
 function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => void }) {
-  const { profile, reload } = useShop();
+  const { profile, cart, reload } = useShop();
   const router = useRouter();
-  const [address, setAddress] = useState<string | null>(null);
+  const changing = cart?.changing_order ?? null;
+  const soon = Boolean(cart?.restaurant?.accepting_orders) && !changing;
+  const [address, setAddress] = useState<string | null>(
+    profile?.addresses.find((a) => a.id === changing?.address_id)?.id ?? null,
+  );
+  const [wanted, setWanted] = useState<string | null>(changing?.scheduled_for ?? null);
+  const [times, setTimes] = useState<DeliveryTimes | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<ApiError | string | null>(null);
   const [second, setSecond] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     let current = true;
-    api.post<Preview>("/orders/preview", address ? { address_id: address } : {}).then(
-      (p) => current && setPreview(p),
-      (e) => current && setError(e instanceof ApiError ? e : message(e)),
-    );
+    async function load() {
+      const place: Record<string, string> = address ? { address_id: address } : {};
+      const offered = await api.get<DeliveryTimes>(
+        `/cart/delivery-times?${new URLSearchParams(place)}`,
+      );
+      const at = soon && !wanted ? null : closest(offered, wanted);
+      const body = at ? { ...place, deliver_at: at } : place;
+      const next = await api.post<Preview>("/orders/preview", body);
+      if (!current) return;
+      setTimes(offered);
+      setPreview(next);
+      setUpdating(false);
+    }
+    load().catch((e) => {
+      if (!current) return;
+      setPreview(null);
+      setUpdating(false);
+      setError(e instanceof ApiError ? e : message(e));
+    });
     return () => {
       current = false;
     };
-  }, [address, attempt]);
+  }, [address, attempt, wanted, soon]);
 
   function again(nextAddress = address) {
     setPreview(null);
@@ -174,6 +214,12 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
     setSecond(null);
     setAddress(nextAddress);
     setAttempt((n) => n + 1);
+  }
+
+  /** The picker stays in place while the new time is checked. */
+  function deliverAt(at: string | null) {
+    setUpdating(true);
+    setWanted(at);
   }
 
   async function place(confirmationId: string) {
@@ -202,7 +248,7 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
         <>
           <Failed
             text={typeof error === "string" ? error : error.message}
-            retry={() => again(null)}
+            retry={() => void reload().then(() => again(null))}
           />
           {error instanceof ApiError && error.code === "ADDRESS_REQUIRED" && (
             <Link href="/settings#addresses" className="button-main w-full" onClick={onPlaced}>
@@ -250,9 +296,29 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
                 {preview.delivery_address.line1}, {preview.delivery_address.city}
               </p>
             )}
+            {times && (times.days.length > 0 || preview.deliver_at) && (
+              <div className="mt-4 mb-3">
+                <DeliveryTime
+                  times={times}
+                  value={updating ? wanted : preview.deliver_at}
+                  soon={soon}
+                  onChange={deliverAt}
+                />
+              </div>
+            )}
             <p className="mt-1">
-              <span className="font-semibold">Arrives in</span> about {preview.eta_minutes} minutes
-              {preview.delivery_address.location_approximate &&
+              {preview.deliver_at ? (
+                <>
+                  <span className="font-semibold">Pre-order for</span> {moment(preview.deliver_at)}
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold">Arrives in</span> about {preview.eta_minutes}{" "}
+                  minutes
+                </>
+              )}
+              {!preview.deliver_at &&
+                preview.delivery_address.location_approximate &&
                 ` (measured from the centre of ${preview.delivery_address.city})`}
             </p>
             {preview.allergens_avoided.length > 0 && (
@@ -262,14 +328,34 @@ function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: () => 
               </p>
             )}
           </div>
-          <Warnings of={preview.warnings} />
+          <Warnings
+            of={[
+              ...(preview.deliver_at && wanted && !sameMoment(wanted, preview.deliver_at)
+                ? [
+                    {
+                      code: "TIME_MOVED",
+                      message: `${moment(wanted)} is not free for this order, so the closest later time is chosen.`,
+                    },
+                  ]
+                : []),
+              ...preview.warnings,
+            ]}
+          />
+          {preview.deliver_at && (
+            <p className="mt-4 text-soft">
+              {preview.restaurant.closed_reason} Your order is kept until then and sent to the
+              restaurant in time to cook it. You can change or cancel it before that.
+            </p>
+          )}
           <button
             type="button"
             className="button-main mt-6 min-h-14 w-full"
-            disabled={placing}
+            disabled={placing || updating}
             onClick={() => void place(preview.confirmation_id)}
           >
-            {placing ? "Placing…" : `Place order, ${rupees(preview.total)}`}
+            {placing
+              ? "Placing…"
+              : `${preview.changes_order_id ? "Save changes" : preview.deliver_at ? "Schedule order" : "Place order"}, ${rupees(preview.total)}`}
           </button>
         </>
       )}

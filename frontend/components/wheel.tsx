@@ -106,7 +106,7 @@ export function Wheel({ dishes }: { dishes: Dish[] }) {
             type="button"
             className="condensed flex h-12 items-center gap-3 rounded-full bg-tofu pr-1.5 pl-5 text-2xl text-matcha transition-colors hover:bg-yolk"
             disabled={busy}
-            aria-label={`Add ${dish.name}`}
+            aria-label={`${dish.preorder ? "Pre-order" : "Add"} ${dish.name}`}
             onClick={() => void add(dish.dish_id)}
           >
             <span className="pt-1 tabular-nums">{rupees(dish.price)}</span>
@@ -129,7 +129,7 @@ export function Wheel({ dishes }: { dishes: Dish[] }) {
           >
             {dish.restaurant_name}
           </Link>
-          <span>{dish.eta_minutes} min</span>
+          <span>{dish.preorder ? "Closed now, pre-order" : `${dish.eta_minutes} min`}</span>
           <Spice level={dish.spice_level} />
           <span>{allergenText(dish)}</span>
         </p>

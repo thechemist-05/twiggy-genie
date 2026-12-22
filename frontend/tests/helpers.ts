@@ -58,5 +58,12 @@ export async function say(page: Page, text: string) {
 export const orders = async (page: Page) =>
   (await (await page.request.get("/api/orders")).json()) as { status: string; total: number }[];
 
+/** Move the server's clock to the next time that it is, say, 03:00 in India. */
+export const goTo = (clock: string) =>
+  fetch(`http://127.0.0.1:8128/at/${clock}`, { method: "POST" });
+
+export const kitchenKey = async (restaurant: string) =>
+  (await fetch(`http://127.0.0.1:8128/key/${restaurant}`, { method: "POST" })).text();
+
 export const advance = (minutes: number) =>
   fetch(`http://127.0.0.1:8128/${minutes}`, { method: "POST" });

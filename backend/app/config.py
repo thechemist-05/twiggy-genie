@@ -1,6 +1,7 @@
 """Environment-based configuration. No secret has a default value."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,14 @@ class Settings(BaseSettings):
     delivery_radius_km: float = Field(default=20, gt=0)
     delivery_fee: int = Field(default=0, ge=0)
     platform_fee: int = Field(default=0, ge=0)
+
+    # Pre-orders. A restaurant receives one this many minutes before it has to start cooking.
+    preorder_days: int = Field(default=7, ge=1, le=30)  # today counts as the first
+    preorder_slot_minutes: Literal[5, 10, 15, 20, 30, 60] = 15
+    preorder_lead_minutes: int = Field(default=5, ge=1)
+    preorders_per_slot: int = Field(default=10, gt=0)  # for one restaurant
+    # How late the server may hand over a pre-order, after being down, before it is cancelled.
+    preorder_grace_minutes: int = Field(default=30, ge=0)
 
     # Order-status service. A scale of 1 follows the quoted delivery time.
     order_status_enabled: bool = True

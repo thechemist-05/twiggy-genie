@@ -59,6 +59,8 @@ erDiagram
   order_confirmations ||--o| orders : "consumed by"
   orders ||--|{ order_items : contains
   orders ||--|{ order_status_events : logs
+  orders |o--o{ carts : "changed in"
+  restaurants ||--o| kitchen_keys : "opens queue with"
   conversations ||--o{ messages : contains
 ```
 
@@ -73,6 +75,7 @@ Rules that the database enforces by itself, each covered by a test in `tests/tes
 | No use of another user's confirmation, cart or address | Composite foreign keys that include `user_id` |
 | One restaurant per cart | Composite foreign keys that include `restaurant_id` |
 | One active cart per user | Partial unique index |
+| A scheduled order has a delivery time and a hand-over time | CHECK constraint |
 | Each order status is recorded once | UNIQUE (`order_id`, `status`) |
 
 Dataset ids are the primary keys, because the official tests use them. Prices are whole rupees, as supplied. Orders copy dish names, prices and the address, so later changes do not rewrite history.
@@ -87,7 +90,7 @@ Dataset ids are the primary keys, because the official tests use them. Prices ar
 
 **Address for evaluation users.** The token request has a city but no address, so the user gets a default address at that city's centre. Every restaurant is within 12.2 km of its city centre.
 
-**Availability.** A restaurant takes orders only when `is_open` is true and the time in India is within `open_hours`. Hours such as 18:00-02:00 run past midnight. The project owner chose to enforce hours. `ENFORCE_OPEN_HOURS=false` leaves only `is_open`. One function, `services.catalog.closed`, decides for search, menu, cart, preview and placement.
+**Availability.** A restaurant takes orders for now only when `is_open` is true and the time in India is within `open_hours`. Outside its hours it takes pre-orders. When `is_open` is false it takes neither. Hours such as 18:00-02:00 run past midnight. The project owner chose to enforce hours. `ENFORCE_OPEN_HOURS=false` leaves only `is_open`. One function, `services.catalog.closed`, decides for search, menu, cart, preview and placement.
 
 **Delivery area.** 20 km. The farthest restaurant in the dataset is 12.2 km from its city centre.
 
@@ -97,7 +100,26 @@ Dataset ids are the primary keys, because the official tests use them. Prices ar
 
 **Above ₹2,000**. The first `place_order` returns a second confirmation id instead of an order. Only the second id places it.
 
-**Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed from PLACED and ACCEPTED only.
+**Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed until cooking starts: from SCHEDULED, PLACED and ACCEPTED.
+
+## Pre-orders
+
+An order with a delivery time starts as SCHEDULED, then follows the same path from ACCEPTED on.
+
+| Moment | What happens |
+| --- | --- |
+| Placed | Stored as SCHEDULED, with the time it is due to be handed over. The restaurant's active queue does not include it |
+| Delivery time − ETA − 5 minutes | Checked again, then ACCEPTED: it joins the active queue. Its time and dishes can no longer change |
+| Delivery time − ETA | PREPARING. It can no longer be cancelled |
+| + preparation time | OUT_FOR_DELIVERY |
+| Delivery time | DELIVERED |
+
+- **Which times.** `domain/hours.py` lists them, every 15 minutes for seven days, in India time. The hand-over, cooking and travel must all fit after opening, and the food must arrive before closing. The same rule checks the time at preview, at placement and when an order moves. A restaurant takes ten pre-orders for one time. An advisory lock on that time stops two people taking the last place.
+- **Handing over.** The order-status service does it. The due time is in the database, so a restart loses nothing. A row lock and the UNIQUE (`order_id`, `status`) rule make it happen once, however many servers run. Each order has its own savepoint, so one that fails does not hold up the rest.
+- **If things changed.** At hand-over the hours, `is_open`, each dish and the customer's diet and allergies are checked again. If the order cannot be kept it is cancelled, and the reason is stored and shown. Until then the order page warns about it and the customer can move or change the order. The price stays as agreed.
+- **After an outage.** An order handed over late is cooked and delivered that much later. Past 30 minutes it is cancelled with a reason.
+- **Changing dishes.** They are copied to the cart, which remembers the order. A new preview and confirmation then update that order in place, so there is never a second one. If the restaurant received it meanwhile, the change is refused.
+- **The restaurant's view.** `/api/kitchen/orders` lists active and scheduled orders separately, with cooking and delivery times. A key opens one restaurant's queue. Only its hash is stored. The view holds no customer name or address.
 
 ## Placing an order
 
@@ -153,7 +175,7 @@ sequenceDiagram
 | Risk | Handling |
 | --- | --- |
 | Some sample intents cannot be met literally by the data | Listed in EVALUATION.md. The agent must say so and offer an alternative |
-| Evaluators testing between 02:00 and 10:00 India time, when everything is closed | Documented in the README, and errors state the opening hours. `ENFORCE_OPEN_HOURS=false` removes the risk |
+| Evaluators testing between 02:00 and 10:00 India time, when everything is closed | Documented in the README, errors state the opening hours, and pre-orders are taken. `ENFORCE_OPEN_HOURS=false` removes the risk |
 | Model variance in agent scores | Safety is enforced outside the model, and evaluation reports pass rates over repeated runs |
 | Two `place_order` calls at once | Row lock plus the unique key |
 | Hosting that sleeps when idle stalls status progression | Transitions are due times in the database, so a late worker catches up |

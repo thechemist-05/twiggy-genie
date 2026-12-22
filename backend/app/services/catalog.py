@@ -10,7 +10,7 @@ from app.config import get_settings
 from app.domain.allergens import is_verifiable
 from app.domain.enums import Diet, VegType
 from app.domain.geo import CITY_CENTRES, distance_km, travel_minutes
-from app.domain.hours import closed_reason
+from app.domain.hours import closed_reason, next_opening
 from app.domain.suitability import DIET_ALLOWS, Conflict, find_conflicts
 from app.errors import DomainError, ErrorCode
 from app.models import Dish, Restaurant
@@ -67,6 +67,7 @@ def conflicts_for(dish: Dish, who: Principal) -> list[Conflict]:
 
 def restaurant_view(restaurant: Restaurant, point: Point, now: datetime) -> RestaurantView:
     reason = closed(restaurant, now)
+    later = reason is not None and restaurant.is_open
     return RestaurantView(
         restaurant_id=restaurant.id,
         name=restaurant.name,
@@ -77,6 +78,8 @@ def restaurant_view(restaurant: Restaurant, point: Point, now: datetime) -> Rest
         open_hours=restaurant.open_hours,
         accepting_orders=reason is None,
         closed_reason=reason,
+        taking_preorders=later,
+        opens_at=next_opening(restaurant.open_hours, now) if later else None,
         distance_km=round(distance_to(restaurant, point), 1),
     )
 
@@ -207,6 +210,8 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
     else:
         matches.sort(key=lambda m: (*dish_key(m.dishes[0]), -m.rating, m.restaurant_id))
 
+    matches.sort(key=lambda m: (not m.accepting_orders, not m.taking_preorders))  # open first
+
     notes = []
     unlabelled = sorted(code for code in avoid if not is_verifiable(code))
     if unlabelled:
@@ -215,14 +220,24 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
             "to be free of it are left out."
         )
     left_out = [r for r in in_scope if r not in candidates]
-    named_but_closed = [r.name for r in left_out if words and _name_has(r, words)]
-    if named_but_closed and not matches:
-        notes.append(f"{', '.join(named_but_closed)} is closed now and cannot take orders.")
+    named_but_closed = [r for r in left_out if words and _name_has(r, words)]
+    if not matches:
+        for r in named_but_closed:
+            notes.append(
+                f"{r.name} is closed now but takes pre-orders for later."
+                if r.is_open
+                else f"{r.name} is closed now and cannot take orders."
+            )
     if left_out and not matches:
         hours = ", ".join(sorted({r.open_hours for r in left_out if r.is_open}))
         notes.append(
             f"{len(left_out)} of {len(in_scope)} restaurants in this search are closed now"
-            + (f". Hours are {hours} India time." if hours else ".")
+            + (
+                f". Hours are {hours} India time. Set open_only to false to see those that take "
+                "pre-orders for later."
+                if hours
+                else "."
+            )
         )
     if filters.cuisine and not words and not matches:
         # Without this a caller cannot tell "no such food here" from "nothing here at all".

@@ -133,6 +133,16 @@ def test_closed_restaurants_appear_only_on_request(new_user: NewUser) -> None:
     assert "R013" not in {r["restaurant_id"] for r in found(user)[1]["restaurants"]}
 
 
+def test_open_restaurants_are_listed_before_those_for_later(
+    new_user: NewUser, clock: Clock
+) -> None:
+    clock.at(1)  # only the places open past midnight are open
+    listed = found(new_user("nonveg", "Mumbai"), open_only=False, limit=50)[1]["restaurants"]
+    ranks = [(not r["accepting_orders"], not r["taking_preorders"]) for r in listed]
+    assert ranks == sorted(ranks)
+    assert len(set(ranks)) == 3
+
+
 def test_unlabelled_allergen_leaves_nothing_and_says_why(new_user: NewUser) -> None:
     dishes, result = found(new_user(allergens=["sesame"]))
     assert dishes == set()

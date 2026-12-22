@@ -33,7 +33,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   }
   if (response.ok) return response;
   const problem = await failure(response);
-  const signingIn = path.startsWith("/auth/");
+  const signingIn = path.startsWith("/auth/") || path.startsWith("/kitchen/");
   // A full page load, so that nothing of the last user stays in memory.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   if (problem.status === 401 && !signingIn) window.location.assign("/welcome");

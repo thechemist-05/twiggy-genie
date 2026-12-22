@@ -34,10 +34,11 @@ def test_migration_is_reversible(alembic_config: Config, engine: Engine) -> None
     from sqlalchemy import text
 
     newest_first = [r.module for r in ScriptDirectory.from_config(alembic_config).walk_revisions()]
+    names = {"target_metadata": Base.metadata}  # so that constraints are named as in real runs
     with engine.connect() as conn, conn.begin() as transaction:
         conn.execute(text("CREATE SCHEMA scratch"))
         conn.execute(text("SET LOCAL search_path TO scratch"))
-        with Operations.context(MigrationContext.configure(conn)):
+        with Operations.context(MigrationContext.configure(conn, opts=names)):
             for module in reversed(newest_first):
                 module.upgrade()
             assert "orders" in inspect(conn).get_table_names(schema="scratch")

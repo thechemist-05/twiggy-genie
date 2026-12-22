@@ -167,7 +167,8 @@ class Genie:
             await self._say(
                 render.refused_text(result["error"]["message"], self._hinglish) + "\n\n"
             )
-            _, failed = await self._use(ToolCall("preview_order", self._preview_arguments({})))
+            again = {"deliver_at": pending.deliver_at.isoformat()} if pending.deliver_at else {}
+            _, failed = await self._use(ToolCall("preview_order", self._preview_arguments(again)))
             if not failed:
                 await self._show_preview()
             return
@@ -180,6 +181,7 @@ class Genie:
                 total=result["total"],
                 expires_at=result["expires_at"],
                 second=True,
+                deliver_at=pending.deliver_at,
             )
             await self.emit("confirm_again", {"total": result["total"]})
             await self._say(render.ask_again_text(result["total"], self._hinglish))
@@ -412,6 +414,7 @@ class Genie:
                 confirmation_id=result["confirmation_id"],
                 total=result["total"],
                 expires_at=result["expires_at"],
+                deliver_at=result["deliver_at"],
             )
 
 

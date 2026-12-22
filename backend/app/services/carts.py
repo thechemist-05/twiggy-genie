@@ -8,11 +8,12 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.domain.enums import OrderStatus
 from app.domain.geo import travel_minutes
 from app.errors import DomainError, ErrorCode
-from app.models import Cart, CartItem, Dish, Restaurant
+from app.models import Cart, CartItem, Dish, Order, Restaurant
 from app.repositories import carts, catalog
-from app.schemas import CartLine, CartView, Charge, Notice
+from app.schemas import CartLine, CartView, ChangingOrder, Charge, Notice
 from app.services.accounts import Principal
 from app.services.catalog import (
     Point,
@@ -24,6 +25,7 @@ from app.services.catalog import (
 )
 
 MAX_QUANTITY = 50
+LOCKED = "The restaurant already has this pre-order, so it can no longer be changed."
 
 
 def check_dish(dish: Dish, who: Principal) -> None:
@@ -43,8 +45,12 @@ def check_dish(dish: Dish, who: Principal) -> None:
         )
 
 
-def check_restaurant(restaurant: Restaurant, point: Point, now: datetime) -> None:
-    if reason := closed(restaurant, now):
+def check_restaurant(
+    restaurant: Restaurant, point: Point, now: datetime, *, for_later: bool = False
+) -> None:
+    """`for_later` accepts a restaurant that is only outside its opening hours."""
+    reason = closed(restaurant, now)
+    if reason and not (for_later and restaurant.is_open):
         raise DomainError(
             ErrorCode.RESTAURANT_CLOSED,
             reason,
@@ -58,6 +64,18 @@ def check_restaurant(restaurant: Restaurant, point: Point, now: datetime) -> Non
             f"{restaurant.name} is {km:.0f} km away, beyond its delivery area.",
             restaurant_id=restaurant.id,
         )
+
+
+def can_change(order: Order, now: datetime) -> bool:
+    """A pre-order can change until its restaurant receives it."""
+    due = order.next_transition_at
+    return order.status is OrderStatus.SCHEDULED and due is not None and now < due
+
+
+def changing_order(session: Session, cart: Cart | None) -> Order | None:
+    if cart is None or cart.changing_order_id is None:
+        return None
+    return session.get(Order, cart.changing_order_id)
 
 
 def charges() -> list[Charge]:
@@ -124,7 +142,16 @@ def view_cart(session: Session, who: Principal, now: datetime) -> CartView:
 
     # Things may have changed since the item was added, so everything is checked again.
     warnings: list[Notice] = []
-    checks = [partial(check_restaurant, restaurant, point, now)]
+    if closed(restaurant, now) and restaurant.is_open:
+        message = (
+            f"{restaurant.name} is closed right now, so this will be a pre-order. "
+            "Choose a delivery time at checkout."
+        )
+        warnings.append(Notice(code="PREORDER_ONLY", message=message))
+    changing = changing_order(session, cart)
+    if changing and not can_change(changing, now):
+        warnings.append(Notice(code=ErrorCode.ORDER_LOCKED.value, message=LOCKED))
+    checks = [partial(check_restaurant, restaurant, point, now, for_later=True)]
     checks += [partial(check_dish, dish, who) for _, dish in rows]
     for check in checks:
         try:
@@ -139,10 +166,17 @@ def view_cart(session: Session, who: Principal, now: datetime) -> CartView:
         total=total,
         eta_minutes=eta_minutes(rows, restaurant, point),
         warnings=warnings + total_warnings(total, who),
+        changing_order=ChangingOrder(
+            order_id=changing.id,
+            scheduled_for=changing.scheduled_for,
+            address_id=changing.delivery_address["address_id"],
+        )
+        if changing and changing.scheduled_for
+        else None,
     )
 
 
-def _touch(session: Session, cart: Cart, now: datetime) -> None:
+def touch(session: Session, cart: Cart, now: datetime) -> None:
     """Every change bumps the version and cancels any confirmation already issued."""
     cart.version += 1
     session.flush()
@@ -173,7 +207,7 @@ def change_item(
     if dish is None:
         raise DomainError(ErrorCode.NOT_FOUND, f"There is no dish {dish_id}.")
     check_dish(dish, who)
-    check_restaurant(dish.restaurant, user_point(session, who), now)
+    check_restaurant(dish.restaurant, user_point(session, who), now, for_later=True)
 
     cart = carts.lock_or_create_active(session, who.user_id)
     rows = carts.items(session, cart.id)
@@ -206,7 +240,7 @@ def change_item(
                 created_at=now,
             )
         )
-    _touch(session, cart, now)
+    touch(session, cart, now)
     return view_cart(session, who, now)
 
 
@@ -220,8 +254,8 @@ def remove_item(session: Session, who: Principal, dish_id: str, now: datetime) -
     session.delete(item)
     session.flush()
     if len(rows) == 1:
-        cart.restaurant_id = None
-    _touch(session, cart, now)
+        cart.restaurant_id = cart.changing_order_id = None
+    touch(session, cart, now)
     return view_cart(session, who, now)
 
 
@@ -231,6 +265,7 @@ def clear(session: Session, who: Principal, now: datetime) -> CartView:
         for item, _ in carts.items(session, cart.id):
             session.delete(item)
         session.flush()
-        cart.restaurant_id = None
-        _touch(session, cart, now)
+        # A pre-order being changed is left as it was.
+        cart.restaurant_id = cart.changing_order_id = None
+        touch(session, cart, now)
     return view_cart(session, who, now)

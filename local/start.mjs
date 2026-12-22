@@ -33,11 +33,14 @@ function run(command, args, options = {}) {
     shell: windows && !path.isAbsolute(command),
     ...options,
   });
-  if (result.status !== 0) throw new Error(`"${command} ${args.join(" ")}" failed`);
+  if (result.status !== 0)
+    throw new Error(`"${command} ${args.join(" ")}" failed`);
 }
 
 function works(command, args) {
-  return spawnSync(command, args, { stdio: "ignore", shell: windows }).status === 0;
+  return (
+    spawnSync(command, args, { stdio: "ignore", shell: windows }).status === 0
+  );
 }
 
 /** uv installs Python 3.13 and the packages. If it is missing, keep a copy inside this folder. */
@@ -45,8 +48,11 @@ function findUv() {
   if (works("uv", ["--version"])) return "uv";
   const own = path.join(here, "tools", windows ? "Scripts/uv.exe" : "bin/uv");
   if (!existsSync(own)) {
-    const python = ["python", "python3", "py"].find((name) => works(name, ["--version"]));
-    if (!python) throw new Error("Install uv first: https://docs.astral.sh/uv/");
+    const python = ["python", "python3", "py"].find((name) =>
+      works(name, ["--version"]),
+    );
+    if (!python)
+      throw new Error("Install uv first: https://docs.astral.sh/uv/");
     say("Getting uv, which installs the Python packages");
     run(python, ["-m", "venv", "tools"], { cwd: here });
     const pip = path.join("tools", windows ? "Scripts" : "bin", "python");
@@ -67,7 +73,10 @@ function free(port) {
 function keep(name, command, args, options) {
   const child = spawn(command, args, { stdio: "inherit", ...options });
   children.push(child);
-  child.on("error", (error) => void stop(`${name} could not start: ${error.message}`));
+  child.on(
+    "error",
+    (error) => void stop(`${name} could not start: ${error.message}`),
+  );
   child.on("exit", () => void stop(`${name} stopped`));
 }
 
@@ -90,7 +99,9 @@ async function stop(reason) {
   for (const child of children) {
     if (child.exitCode !== null || !child.pid) continue;
     if (windows)
-      spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+      spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+        stdio: "ignore",
+      });
     else child.kill("SIGTERM");
   }
   await database?.stop().catch(() => {});
@@ -103,7 +114,8 @@ async function main() {
     [API, "backend"],
     [WEB, "web app"],
   ]) {
-    if (!(await free(port))) throw new Error(`Port ${port}, for the ${name}, is already in use`);
+    if (!(await free(port)))
+      throw new Error(`Port ${port}, for the ${name}, is already in use`);
   }
 
   const data = path.join(here, "data");
@@ -131,7 +143,9 @@ async function main() {
   await database.start();
   const client = database.getPgClient();
   await client.connect();
-  const found = await client.query("SELECT 1 FROM pg_database WHERE datname = 'twiggy'");
+  const found = await client.query(
+    "SELECT 1 FROM pg_database WHERE datname = 'twiggy'",
+  );
   await client.end();
   if (!found.rowCount) await database.createDatabase("twiggy");
 
@@ -145,7 +159,11 @@ async function main() {
   const uv = findUv();
   say("Installing the backend");
   run(uv, ["sync", "--frozen", "--no-dev"], { cwd: backend, env });
-  const python = path.join(backend, ".venv", windows ? "Scripts/python.exe" : "bin/python");
+  const python = path.join(
+    backend,
+    ".venv",
+    windows ? "Scripts/python.exe" : "bin/python",
+  );
   say("Preparing the data");
   const once = { cwd: backend, env, shell: false };
   run(python, ["-m", "alembic", "upgrade", "head"], once);
@@ -158,16 +176,33 @@ async function main() {
     run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: frontend });
   }
   say("Starting the backend and the web app");
-  const serve = ["-m", "uvicorn", "app.main:app", "--port", String(API), "--no-access-log"];
+  const serve = [
+    "-m",
+    "uvicorn",
+    "app.main:app",
+    "--port",
+    String(API),
+    "--no-access-log",
+  ];
   keep("The backend", python, serve, { cwd: backend, env });
   const next = path.join("node_modules", "next", "dist", "bin", "next");
-  keep("The web app", process.execPath, [next, "dev", "-H", "localhost", "-p", String(WEB)], {
-    cwd: frontend,
-    env: { ...process.env, BACKEND_URL: `http://127.0.0.1:${API}`, NEXT_TELEMETRY_DISABLED: "1" },
-  });
+  keep(
+    "The web app",
+    process.execPath,
+    [next, "dev", "-H", "localhost", "-p", String(WEB)],
+    {
+      cwd: frontend,
+      env: {
+        ...process.env,
+        BACKEND_URL: `http://127.0.0.1:${API}`,
+        NEXT_TELEMETRY_DISABLED: "1",
+      },
+    },
+  );
   await answers(`http://127.0.0.1:${API}/readyz`, 60);
   await answers(`http://localhost:${WEB}/welcome`, 90);
-  if (!stopping) say(`Ready. Open http://localhost:${WEB}\n   Press Ctrl+C to stop.`);
+  if (!stopping)
+    say(`Ready. Open http://localhost:${WEB}\n   Press Ctrl+C to stop.`);
 }
 
 process.on("SIGINT", () => void stop());

@@ -39,6 +39,7 @@ class ConfirmationStage(StrEnum):
 
 
 class OrderStatus(StrEnum):
+    SCHEDULED = "SCHEDULED"  # a pre-order the restaurant has not been given yet
     PLACED = "PLACED"
     ACCEPTED = "ACCEPTED"
     PREPARING = "PREPARING"

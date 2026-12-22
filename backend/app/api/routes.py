@@ -11,20 +11,25 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from app import clock
 from app.api.deps import BearerToken, CurrentUser, Now, SessionDep, limiter, rate_limit
 from app.config import get_settings
 from app.db import transaction
+from app.domain.enums import OrderStatus
 from app.errors import DomainError, ErrorCode
 from app.schemas import (
     AddressInput,
     AddressView,
     CartView,
+    ChangeOrderRequest,
     ChatRequest,
     ConversationSummary,
     ConversationView,
+    DeliveryTimes,
     EvalTokenRequest,
     EvalTokenResponse,
     ItemInput,
+    KitchenQueue,
     LoginRequest,
     MemorySwitch,
     MemoryView,
@@ -38,6 +43,7 @@ from app.schemas import (
     ProfileView,
     QuantityInput,
     RegisterRequest,
+    RescheduleRequest,
     RestaurantView,
     SearchFilters,
     SearchResult,
@@ -46,7 +52,17 @@ from app.schemas import (
     UsualUpdate,
     WeatherView,
 )
-from app.services import accounts, carts, catalog, memory, orders, suggestions, weather
+from app.services import (
+    accounts,
+    carts,
+    catalog,
+    kitchen,
+    memory,
+    orders,
+    preorders,
+    suggestions,
+    weather,
+)
 from app.services import chat as chat_service
 from app.services.chat import ChatService
 
@@ -209,12 +225,25 @@ def clear_cart(user: CurrentUser, session: SessionDep, now: Now) -> CartView:
     return carts.clear(session, user, now)
 
 
+@router.get("/cart/delivery-times", tags=["cart"])
+def cart_delivery_times(
+    user: CurrentUser, session: SessionDep, now: Now, address_id: uuid.UUID | None = None
+) -> DeliveryTimes:
+    """When this cart could be delivered as a pre-order. Each time can go in `deliver_at`."""
+    return preorders.times_for_cart(session, user, address_id, now)
+
+
 @router.post("/orders/preview", tags=["orders"])
 def preview_order(
     data: PreviewRequest, user: CurrentUser, session: SessionDep, now: Now
 ) -> OrderPreview:
     return orders.preview_order(
-        session, user, now, address_id=data.address_id, max_total=data.max_total
+        session,
+        user,
+        now,
+        address_id=data.address_id,
+        max_total=data.max_total,
+        deliver_at=data.deliver_at,
     )
 
 
@@ -239,15 +268,16 @@ def place_order(
 def order_history(
     user: CurrentUser,
     session: SessionDep,
+    now: Now,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[OrderView]:
-    return orders.order_history(session, user, limit, offset)
+    return orders.order_history(session, user, now, limit, offset)
 
 
 @router.get("/orders/{order_id}", tags=["orders"])
-def track_order(order_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> OrderView:
-    return orders.track_order(session, user, order_id)
+def track_order(order_id: uuid.UUID, user: CurrentUser, session: SessionDep, now: Now) -> OrderView:
+    return orders.track_order(session, user, order_id, now)
 
 
 @router.post("/orders/{order_id}/cancel", tags=["orders"])
@@ -257,9 +287,38 @@ def cancel_order(
     return orders.cancel_order(session, user, order_id, now)
 
 
+@router.get("/orders/{order_id}/delivery-times", tags=["orders"])
+def order_delivery_times(
+    order_id: uuid.UUID, user: CurrentUser, session: SessionDep, now: Now
+) -> DeliveryTimes:
+    return preorders.times_for_order(session, user, order_id, now)
+
+
+@router.patch("/orders/{order_id}/schedule", tags=["orders"])
+def reschedule_order(
+    order_id: uuid.UUID, data: RescheduleRequest, user: CurrentUser, session: SessionDep, now: Now
+) -> OrderView:
+    """Move a waiting pre-order to another delivery time."""
+    return preorders.reschedule(session, user, order_id, data.deliver_at, now)
+
+
+@router.post("/orders/{order_id}/change", tags=["orders"])
+def change_order(
+    order_id: uuid.UUID, data: ChangeOrderRequest, user: CurrentUser, session: SessionDep, now: Now
+) -> CartView:
+    """Put a waiting pre-order's dishes in the cart. Placing that cart changes the same order."""
+    return preorders.change_dishes(session, user, order_id, data.replace_cart, now)
+
+
+@router.get("/kitchen/orders", tags=["restaurant"])
+def kitchen_queue(session: SessionDep, now: Now, token: BearerToken) -> KitchenQueue:
+    """A restaurant's active queue and its pre-orders to come. Needs that restaurant's own key."""
+    return kitchen.queue(session, kitchen.authenticate(session, token), now)
+
+
 def _read_order(user: accounts.Principal, order_id: uuid.UUID) -> OrderView:
     with transaction() as session:
-        return orders.track_order(session, user, order_id)
+        return orders.track_order(session, user, order_id, clock.utc_now())
 
 
 @router.get("/orders/{order_id}/events", tags=["orders"])
@@ -273,9 +332,10 @@ async def order_events(
         order, last_sent = first, time.monotonic()
         yield f"event: status\ndata: {order.model_dump_json()}\n\n"
         while order.estimated_delivery_at is not None and not await request.is_disconnected():
-            await asyncio.sleep(1)
+            # A pre-order can wait for days, so it is looked at less often until it is released.
+            await asyncio.sleep(3 if order.status is OrderStatus.SCHEDULED else 1)
             latest = await run_in_threadpool(_read_order, user, order_id)
-            if latest.status != order.status:
+            if latest != order:
                 order, last_sent = latest, time.monotonic()
                 yield f"event: status\ndata: {order.model_dump_json()}\n\n"
             elif time.monotonic() - last_sent > 15:

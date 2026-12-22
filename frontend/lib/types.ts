@@ -83,6 +83,8 @@ export interface Restaurant {
   open_hours: string;
   accepting_orders: boolean;
   closed_reason: string | null;
+  taking_preorders: boolean;
+  opens_at: string | null;
   distance_km: number;
 }
 
@@ -126,11 +128,21 @@ export interface Cart {
   total: number;
   eta_minutes: number | null;
   warnings: Notice[];
+  changing_order: { order_id: string; scheduled_for: string; address_id: string } | null;
 }
 
-export interface Preview extends Cart {
+export interface DeliveryTimes {
+  restaurant_id: string;
+  open_hours: string;
+  timezone: string;
+  days: { date: string; times: string[] }[];
+}
+
+export interface Preview extends Omit<Cart, "changing_order"> {
   restaurant: Restaurant;
   eta_minutes: number;
+  deliver_at: string | null;
+  changes_order_id: string | null;
   delivery_address: { label: string; line1: string; city: string; location_approximate: boolean };
   allergens_avoided: string[];
   needs_second_confirmation: boolean;
@@ -139,7 +151,9 @@ export interface Preview extends Cart {
 }
 
 export const STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
-export type Status = (typeof STAGES)[number] | "CANCELLED";
+/** A pre-order waits as SCHEDULED until its restaurant has to start on it. */
+export const PREORDER_STAGES = ["SCHEDULED", ...STAGES.slice(1)] as const;
+export type Status = "SCHEDULED" | (typeof STAGES)[number] | "CANCELLED";
 
 export interface Order {
   order_id: string;
@@ -152,8 +166,34 @@ export interface Order {
   placed_at: string;
   eta_minutes: number;
   estimated_delivery_at: string | null;
+  is_preorder: boolean;
+  scheduled_for: string | null;
   can_cancel: boolean;
+  can_change: boolean;
+  changes_until: string | null;
+  problem: string | null;
+  status_reason: string | null;
   history: { status: Status; at: string }[];
+}
+
+export interface KitchenOrder {
+  order_id: string;
+  status: Status;
+  is_preorder: boolean;
+  placed_at: string;
+  arrives_at: string | null;
+  start_cooking_at: string;
+  deliver_at: string;
+  items: { dish_id: string; name: string; quantity: number }[];
+}
+
+export interface KitchenQueue {
+  restaurant_id: string;
+  restaurant_name: string;
+  open_hours: string;
+  now: string;
+  active: KitchenOrder[];
+  scheduled: KitchenOrder[];
 }
 
 export interface Usual {
@@ -175,7 +215,7 @@ export interface Suggestions {
   period: string;
   city: string;
   weather: { temperature_c: number; kind: "rain" | "hot" | "cold" | null; source: string } | null;
-  dishes: (MatchingDish & { restaurant_name: string; cuisine: string })[];
+  dishes: (MatchingDish & { restaurant_name: string; cuisine: string; preorder: boolean })[];
 }
 
 export interface ToolActivity {

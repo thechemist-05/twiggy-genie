@@ -3,7 +3,8 @@ database, with a scripted model in place of Gemini and a clock the tests can mov
 
     uv run python -m tests.browser_server
 
-A POST to http://127.0.0.1:8128/<minutes> moves the clock.
+A POST to http://127.0.0.1:8128/<minutes> moves the clock forward, one to /at/03:00 moves it to the
+next 03:00 in India, and one to /key/R001 answers with a new key for that restaurant's queue.
 """
 
 import signal
@@ -14,7 +15,9 @@ from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from app.agent.provider import ModelTurn, ProviderError, ToolCall, ToolSpec, ToolTurn, Turn
+from app.db import transaction
 from app.domain.hours import IST
+from app.services import kitchen
 from evals.run import MovableClock, application
 
 PORT, CONTROL_PORT = 8127, 8128
@@ -27,6 +30,11 @@ class EveningClock(MovableClock):
         now = datetime.now(UTC)
         evening = now.astimezone(IST).replace(hour=19, minute=30, second=0, microsecond=0)
         self.shift = evening - now
+
+    def minutes_until(self, clock_time: str) -> int:
+        hour, minute = map(int, clock_time.split(":"))
+        now = self.now().astimezone(IST)
+        return (hour * 60 + minute - now.hour * 60 - now.minute) % (24 * 60)
 
 
 class BrowserModel:
@@ -73,9 +81,18 @@ def main() -> None:
 
     class Control(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
-            clock.wait(int(self.path.strip("/")))
-            self.send_response(204)
+            *kind, value = self.path.strip("/").split("/")
+            answer = ""
+            if kind == ["key"]:
+                with transaction() as session:
+                    answer = kitchen.create_key(session, value)
+            elif kind == ["at"]:
+                clock.wait(clock.minutes_until(value))
+            else:
+                clock.wait(int(value))
+            self.send_response(200)
             self.end_headers()
+            self.wfile.write(answer.encode())
 
         def log_message(self, *_: object) -> None: ...
 

@@ -69,15 +69,17 @@ def test_every_conflict_is_reported_with_the_allergen_first(new_user: NewUser) -
 def test_opening_hours_are_enforced(new_user: NewUser, clock: Clock) -> None:
     user = new_user()
     clock.at(9, 59)
-    error = user.refused("RESTAURANT_CLOSED", "POST", "/cart/items", **item("D0001"))
+    user.add("D0001")  # for later: nothing can be ordered for now
+    error = user.refused("RESTAURANT_CLOSED", "POST", "/orders/preview", json={})
     assert "10:00-23:00" in error["message"]
     clock.at(10)
-    user.add("D0001")
+    user.preview()
 
     evening = new_user("nonveg", "Mumbai")  # R050 opens 18:00-02:00
-    evening.refused("RESTAURANT_CLOSED", "POST", "/cart/items", **item("D1226"))
-    clock.at(1)
     evening.add("D1226")
+    evening.refused("RESTAURANT_CLOSED", "POST", "/orders/preview", json={})
+    clock.at(1)
+    evening.preview()
 
 
 @pytest.mark.parametrize("quantity", [0, -1, 51, 1.5, "two", None])
@@ -118,7 +120,7 @@ def test_items_that_become_unsuitable_are_flagged_and_removable(
     user.ok("PATCH", "/me", json={"diet": "veg"})
     clock.at(23, 30)
     codes = {w["code"] for w in user.ok("GET", "/cart")["warnings"]}
-    assert codes == {"DIET_CONFLICT", "RESTAURANT_CLOSED"}
+    assert codes == {"DIET_CONFLICT", "PREORDER_ONLY"}
     user.refused("DIET_CONFLICT", "PATCH", "/cart/items/D0002", json={"quantity": 2})
     assert user.ok("DELETE", "/cart/items/D0002")["items"] == []
 

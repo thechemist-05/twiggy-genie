@@ -63,6 +63,7 @@ class PendingOrder(BaseModel):
     total: int
     expires_at: datetime
     second: bool = False
+    deliver_at: datetime | None = None  # the time of a pre-order
     message_id: int | None = None  # the reply that showed it
 
 

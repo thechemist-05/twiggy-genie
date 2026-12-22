@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { Warnings } from "@/components/cart";
+import { ChangeTime } from "@/components/delivery-time";
+import { Dialog } from "@/components/dialog";
 import { Icon } from "@/components/icons";
 import { Plate } from "@/components/plate";
 import { Stage } from "@/components/stage";
 import { Tracker } from "@/components/tracker";
 import { Failed, Loading } from "@/components/states";
 import { api, ApiError, events, message } from "@/lib/api";
-import { date, rupees, STATUS_TEXT, time } from "@/lib/format";
+import { date, moment, rupees, statusText, time } from "@/lib/format";
 import { useShop } from "@/lib/shop";
-import type { Order } from "@/lib/types";
+import type { Cart, Order } from "@/lib/types";
 
 const finished = (o: Order | null) => o?.status === "DELIVERED" || o?.status === "CANCELLED";
 
@@ -63,8 +66,9 @@ export default function Page({
   const { id } = use(params);
   const isNew = use(searchParams).new === "1";
   const { order, setOrder, error, live } = useOrder(id);
-  const { tell } = useShop();
+  const { tell, setCart, setCartOpen } = useShop();
   const [cancelling, setCancelling] = useState(false);
+  const [asking, setAsking] = useState<"time" | "dishes" | null>(null);
   if (error || !order) {
     return (
       <Stage tone="matcha" title="Your order">
@@ -84,8 +88,25 @@ export default function Page({
     }
   }
 
+  /** The dishes go to the cart. The order itself changes only when that cart is confirmed. */
+  async function changeDishes(replace: boolean) {
+    try {
+      const body = { replace_cart: replace };
+      setCart(await api.post<Cart>(`/orders/${id}/change`, body));
+      setAsking(null);
+      setCartOpen(true);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "CART_NOT_EMPTY") setAsking("dishes");
+      else tell(message(e));
+    }
+  }
+
   const title =
-    isNew && order.status === "PLACED" ? "Order placed. Thank you!" : STATUS_TEXT[order.status];
+    isNew && order.status === "PLACED"
+      ? "Order placed. Thank you!"
+      : isNew && order.status === "SCHEDULED"
+        ? "Pre-order scheduled. Thank you!"
+        : statusText(order.status, order);
   return (
     <>
       <Stage tone="matcha" title={title}>
@@ -93,11 +114,27 @@ export default function Page({
           {order.restaurant_name}
           {order.estimated_delivery_at && !finished(order) && (
             <>
-              , arriving around{" "}
-              <strong className="text-yolk">{time(order.estimated_delivery_at)}</strong>
+              , arriving {order.is_preorder ? "on" : "around"}{" "}
+              <strong className="text-yolk">
+                {(order.is_preorder ? moment : time)(order.estimated_delivery_at)}
+              </strong>
             </>
           )}
         </p>
+        {order.is_preorder && <p className="chip my-2 bg-yolk">Pre-order</p>}
+        {order.status_reason && <p className="mt-2 max-w-prose">{order.status_reason}</p>}
+        {order.problem && (
+          <div className="max-w-prose">
+            <Warnings
+              of={[
+                {
+                  code: "PROBLEM",
+                  message: `${order.problem} If this is still so when it is time to cook, the order will be cancelled. You can change it below.`,
+                },
+              ]}
+            />
+          </div>
+        )}
         {!finished(order) && (
           <p role="status" className="text-soft">
             {live ? "This page updates by itself." : "Reconnecting to live updates…"}
@@ -135,9 +172,35 @@ export default function Page({
           </p>
           <p className="mt-3 text-soft">
             Ordered {date(order.placed_at)} at {time(order.placed_at)}
+            {order.scheduled_for && (
+              <>
+                <br />
+                Scheduled for {moment(order.scheduled_for)}
+              </>
+            )}
             <br />
             Order number {order.order_id.slice(0, 8).toUpperCase()}
           </p>
+          {order.can_change && order.changes_until && (
+            <>
+              <p className="mt-6">
+                {order.restaurant_name} gets this order on {moment(order.changes_until)}. Until then
+                you can change it.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <button type="button" className="button-plain" onClick={() => setAsking("time")}>
+                  Change delivery time
+                </button>
+                <button
+                  type="button"
+                  className="button-plain"
+                  onClick={() => void changeDishes(false)}
+                >
+                  Change dishes
+                </button>
+              </div>
+            </>
+          )}
           {order.can_cancel && (
             <button
               type="button"
@@ -153,6 +216,29 @@ export default function Page({
           </Link>
         </section>
       </div>
+      {asking === "time" && (
+        <ChangeTime order={order} onClose={() => setAsking(null)} onChanged={setOrder} />
+      )}
+      {asking === "dishes" && (
+        <Dialog title="Empty your cart?" onClose={() => setAsking(null)}>
+          <p>
+            Your cart has other dishes. To change this pre-order, they have to make way for the
+            dishes in it.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="button-main flex-1"
+              onClick={() => void changeDishes(true)}
+            >
+              Empty and change
+            </button>
+            <button type="button" className="button-plain flex-1" onClick={() => setAsking(null)}>
+              Keep my cart
+            </button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

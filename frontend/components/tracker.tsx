@@ -1,5 +1,5 @@
-import { STATUS_TEXT, time } from "@/lib/format";
-import { STAGES, type Order } from "@/lib/types";
+import { moment, statusText, time } from "@/lib/format";
+import { PREORDER_STAGES, STAGES, type Order, type Status } from "@/lib/types";
 import { Plate } from "./plate";
 
 /*
@@ -20,16 +20,18 @@ const arc = (to: number) =>
 export function Tracker({ order }: { order: Order }) {
   const at = new Map(order.history.map((h) => [h.status, h.at]));
   const cancelled = at.has("CANCELLED");
-  const reached = STAGES.filter((s) => at.has(s));
+  const stages: readonly Status[] = order.is_preorder ? PREORDER_STAGES : STAGES;
+  const written = order.is_preorder ? moment : time; // its steps can be days apart
+  const reached = stages.filter((s) => at.has(s));
   const here = Math.max(0, reached.length - 1);
-  const listed = cancelled ? [...reached, "CANCELLED" as const] : STAGES;
+  const listed = cancelled ? [...reached, "CANCELLED" as const] : stages;
   return (
     <section aria-label="Order progress" className="mx-auto mt-8 max-w-6xl bar:-mt-14">
       <div aria-hidden className="@container relative">
         <svg viewBox="0 0 100 29" fill="none" className="block w-full">
           <path d={arc(4)} className="stroke-line" strokeWidth="0.7" strokeDasharray="0.7 1.4" />
           {here > 0 && <path d={arc(here)} className="stroke-ember" strokeWidth="1.1" />}
-          {STAGES.map((stage, i) => (
+          {stages.map((stage, i) => (
             <circle
               key={stage}
               cx={point(i)[0]}
@@ -63,11 +65,11 @@ export function Tracker({ order }: { order: Order }) {
               <span
                 className={`text-xl leading-tight ${stage === order.status ? "font-bold text-yolk" : when ? "font-bold" : "text-soft"}`}
               >
-                {STATUS_TEXT[stage]}
+                {statusText(stage, order)}
               </span>
               <span className="block tabular-nums">
                 {when ? (
-                  <time dateTime={when}>{time(when)}</time>
+                  <time dateTime={when}>{written(when)}</time>
                 ) : (
                   <span className="sr-only">Not yet</span>
                 )}

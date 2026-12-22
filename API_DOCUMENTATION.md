@@ -18,13 +18,23 @@ Every route except those marked public needs `Authorization: Bearer <token>`. Th
 | `GET /api/restaurants` | Search. Filters: `query`, `city`, `cuisine`, `restaurant_id`, `diet`, `exclude_allergens` (repeatable), `min_price`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `max_spice`, `open_only` (default true), `limit`, `dishes_per_restaurant`. `sort`: `relevance`, `rating`, `eta`, `price` |
 | `GET /api/restaurants/{id}`, `/{id}/menu`; `GET /api/dishes/{id}` | Details |
 | `GET /api/cart`; `POST /api/cart/items`; `PATCH`, `DELETE /api/cart/items/{dish_id}`; `DELETE /api/cart` | Cart |
-| `POST /api/orders/preview` | Preview and confirmation id. Optional `address_id` and `max_total` |
+| `GET /api/cart/delivery-times` | When this cart can be delivered as a pre-order, by day. Optional `address_id` |
+| `POST /api/orders/preview` | Preview and confirmation id. Optional `address_id`, `max_total` and `deliver_at`, which makes it a pre-order |
 | `POST /api/orders` | Place, with a `confirmation_id`. `201` with the order. Above ₹2,000 the first call gives `409 HIGH_VALUE_CONFIRMATION_REQUIRED` with a new id in `details` |
 | `GET /api/orders`, `/{id}`; `POST /api/orders/{id}/cancel` | History, tracking, cancel |
-| `GET /api/orders/{id}/events` | Status stream (SSE) |
+| `GET /api/orders/{id}/delivery-times`; `PATCH /api/orders/{id}/schedule` | Times a waiting pre-order can move to, and moving it with `deliver_at` |
+| `POST /api/orders/{id}/change` | Put a waiting pre-order's dishes in the cart. Placing that cart changes the same order. `{"replace_cart": true}` drops what the cart held |
+| `GET /api/orders/{id}/events` | Stream of the order each time it changes (SSE) |
+| `GET /api/kitchen/orders` | One restaurant's `active` and `scheduled` orders. Needs that restaurant's key as the bearer token |
 | `POST /api/chat` | Genie reply stream (SSE), described below |
 | `GET /api/conversations`; `GET`, `DELETE /api/conversations/{id}` | Saved conversations. The list gives each one's opening message as `title` |
 | `GET /healthz`, `/readyz` (public) | Process and database health |
+
+## Delivery times
+
+`deliver_at` is an ISO 8601 time. Without a zone it is India time. It has to be one of the listed times, or the answer is `409 SLOT_UNAVAILABLE` with the `nearest_times` in `details`. A preview without `deliver_at` at a closed restaurant gives `409 RESTAURANT_CLOSED` with `first_delivery_times`.
+
+A pre-order has `is_preorder: true` and `scheduled_for`. It starts as `SCHEDULED` and becomes `ACCEPTED` when the restaurant receives it. `changes_until` says when that is. `problem` says why it would be cancelled if it were due now, for example after a change of opening hours. `status_reason` says why Twiggy cancelled it.
 
 ## `POST /api/eval/token`
 
@@ -68,7 +78,7 @@ Send `{"message": "...", "conversation_id": "..."}`. Leave out the id to start a
 | --- | --- |
 | 401 | `UNAUTHENTICATED` |
 | 404 | `NOT_FOUND`, also used for another user's records so their existence is not revealed |
-| 409 | `EMAIL_TAKEN`, `RESTAURANT_CLOSED`, `DISH_UNAVAILABLE`, `DIFFERENT_RESTAURANT`, `CART_CHANGED`, `CONFIRMATION_USED`, `CONFIRMATION_EXPIRED`, `HIGH_VALUE_CONFIRMATION_REQUIRED`, `INVALID_TRANSITION`, `CONVERSATION_BUSY` |
+| 409 | `EMAIL_TAKEN`, `RESTAURANT_CLOSED`, `SLOT_UNAVAILABLE`, `ORDER_LOCKED`, `CART_NOT_EMPTY`, `DISH_UNAVAILABLE`, `DIFFERENT_RESTAURANT`, `CART_CHANGED`, `CONFIRMATION_USED`, `CONFIRMATION_EXPIRED`, `HIGH_VALUE_CONFIRMATION_REQUIRED`, `INVALID_TRANSITION`, `CONVERSATION_BUSY` |
 | 413 | `TOO_LARGE`, for a body over 256 KB |
 | 422 | `VALIDATION`, `DIET_CONFLICT`, `ALLERGEN_CONFLICT`, `ALLERGEN_UNVERIFIABLE`, `OUT_OF_DELIVERY_AREA`, `ADDRESS_REQUIRED`, `BUDGET_EXCEEDED`, `CART_EMPTY`, `CONFIRMATION_INVALID` |
 | 429 | `RATE_LIMITED` |

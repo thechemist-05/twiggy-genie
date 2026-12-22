@@ -6,6 +6,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 const BACKEND = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 const COOKIE = "twiggy_session";
+const KITCHEN = "/api/kitchen"; // a restaurant's own key, kept apart from any customer's session
+const KITCHEN_COOKIE = "twiggy_kitchen";
+const secure = () =>
+  process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "true";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +30,49 @@ function visitor(request: NextRequest): string | undefined {
   return hops.at(-Number(process.env.TRUSTED_PROXIES ?? 1))?.trim();
 }
 
+/** Restaurant staff give their key once. It is checked, then kept where scripts cannot read it. */
+async function kitchenDoor(request: NextRequest): Promise<Response> {
+  if (!sameSite(request)) {
+    return refuse(403, "FORBIDDEN", "This request did not come from Twiggy Genie.");
+  }
+  if (request.method === "DELETE") {
+    const response = new NextResponse(null, { status: 204 });
+    response.cookies.delete({ name: KITCHEN_COOKIE, path: KITCHEN });
+    return response;
+  }
+  if (request.method !== "POST") return refuse(405, "VALIDATION", "Send the key with POST.");
+  const body = (await request.json().catch(() => null)) as { key?: unknown } | null;
+  const key = typeof body?.key === "string" ? body.key.trim() : "";
+  if (!/^[\w-]{8,200}$/.test(key)) {
+    return refuse(401, "UNAUTHENTICATED", "This restaurant key is not valid.");
+  }
+  let reply: Response;
+  try {
+    const headers = { authorization: `Bearer ${key}` };
+    reply = await fetch(`${BACKEND}${KITCHEN}/orders`, { headers, cache: "no-store" });
+  } catch {
+    return refuse(502, "UNREACHABLE", "Twiggy is not reachable right now. Try again shortly.");
+  }
+  const response = new NextResponse(reply.body, {
+    status: reply.status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+  if (reply.ok) {
+    response.cookies.set(KITCHEN_COOKIE, key, {
+      httpOnly: true,
+      sameSite: "strict",
+      secure: secure(),
+      path: KITCHEN,
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  return response;
+}
+
 async function handle(request: NextRequest): Promise<Response> {
   const { pathname, search } = request.nextUrl;
+  if (pathname === `${KITCHEN}/session`) return kitchenDoor(request);
+  const kitchen = pathname.startsWith(`${KITCHEN}/`);
   const headers = new Headers({ accept: request.headers.get("accept") ?? "*/*" });
   const type = request.headers.get("content-type");
   if (type) headers.set("content-type", type);
@@ -38,7 +83,7 @@ async function handle(request: NextRequest): Promise<Response> {
   }
 
   const given = request.headers.get("authorization"); // API clients send their own token
-  const cookie = request.cookies.get(COOKIE)?.value;
+  const cookie = request.cookies.get(kitchen ? KITCHEN_COOKIE : COOKIE)?.value;
   if (given) {
     headers.set("authorization", given);
   } else {
@@ -69,7 +114,7 @@ async function handle(request: NextRequest): Promise<Response> {
     response.cookies.set(COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production" && process.env.INSECURE_COOKIES !== "true",
+      secure: secure(),
       path: "/",
       expires: new Date(expires_at),
     });
@@ -84,7 +129,11 @@ async function handle(request: NextRequest): Promise<Response> {
     if (value) response.headers.set(name, value);
   }
   response.headers.set("cache-control", "no-store, no-transform");
-  if (pathname === "/api/auth/logout" || (reply.status === 401 && !given)) {
+  if (kitchen) {
+    if (reply.status === 401 && !given) {
+      response.cookies.delete({ name: KITCHEN_COOKIE, path: KITCHEN });
+    }
+  } else if (pathname === "/api/auth/logout" || (reply.status === 401 && !given)) {
     response.cookies.delete(COOKIE);
   }
   return response;

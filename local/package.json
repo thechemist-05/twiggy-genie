@@ -2,6 +2,6 @@
   "name": "twiggy-genie-local",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node start.mjs" },
+  "scripts": { "start": "node start.mjs", "kitchen-key": "node kitchen-key.mjs" },
   "dependencies": { "embedded-postgres": "16.16.0-beta.19" }
 }

@@ -59,6 +59,7 @@ def order(user: User, confirmation_id: uuid.UUID | None) -> Order:
     return Order(
         user_id=user.id, restaurant_id="R001", confirmation_id=confirmation_id,
         delivery_address={}, subtotal=343, total=343, prep_minutes=10, eta_minutes=30,
+        starts_at=datetime.now(UTC),
     )  # fmt: skip
 
 
@@ -139,3 +140,13 @@ def test_order_status_is_recorded_once(session: Session) -> None:
         "uq_order_status_events",
         OrderStatusEvent(order_id=placed.id, status=OrderStatus.PLACED),
     )
+
+
+def test_a_scheduled_order_has_a_delivery_time(session: Session) -> None:
+    owner = make_user(session)
+    issued = confirmation(owner, make_cart(session, owner), make_address(session, owner))
+    session.add(issued)
+    session.flush()
+    waiting = order(owner, issued.id)
+    waiting.status = OrderStatus.SCHEDULED
+    refuses(session, "scheduled_has_a_time", waiting)

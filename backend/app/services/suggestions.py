@@ -17,20 +17,26 @@ def view(
     session: Session, who: Principal, weather: WeatherView | None, now: datetime
 ) -> SuggestionsView:
     period = mealtimes.period(now)
-    found = catalog.search(
-        session,
-        who,
-        SearchFilters(max_price=who.default_budget, limit=50, dishes_per_restaurant=25),
-        now,
-    )
+    limits = SearchFilters(max_price=who.default_budget, limit=50, dishes_per_restaurant=25)
+    candidates = catalog.search(session, who, limits, now).restaurants
+    if not candidates:  # everything is closed, so suggest what can be ordered for later
+        anywhere = limits.model_copy(update={"open_only": False})
+        candidates = [
+            r for r in catalog.search(session, who, anywhere, now).restaurants if r.taking_preorders
+        ]
     liked = _liked_cuisines(session, who, now)
-    restaurants = sorted(found.restaurants, key=lambda r: (r.cuisine not in liked, -r.rating))
+    restaurants = sorted(candidates, key=lambda r: (r.cuisine not in liked, -r.rating))
     picks: list[SuggestedDish] = []
     used: set[str] = set()
     for idea in mealtimes.ideas(period, weather.kind if weather else None):
         match = next(
             (
-                SuggestedDish(**d.model_dump(), restaurant_name=r.name, cuisine=r.cuisine)
+                SuggestedDish(
+                    **d.model_dump(),
+                    restaurant_name=r.name,
+                    cuisine=r.cuisine,
+                    preorder=r.taking_preorders,
+                )
                 for r in restaurants
                 if r.restaurant_id not in used
                 for d in r.dishes

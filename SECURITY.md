@@ -37,6 +37,10 @@ The flags are pattern matches and can be evaded. That is why the control is leav
 
 Names, addresses and chat messages are stored readable in PostgreSQL, because the service needs them. Production must use disk encryption and TLS to the database. Usual orders are derived from order history, are visible only to their owner, and can be switched off. Weather requests carry the coordinates of the city centre and nothing about the user. In some browsers, speech recognition sends sound to the browser's maker; the settings page says so. Secrets come only from environment variables, and `.env` is ignored by git.
 
+## Restaurant keys
+
+A restaurant's queue opens with its own random key. Only a hash is stored, a new key ends the old one, and the web app keeps it in an httpOnly cookie sent only to `/api/kitchen`. It gives no access to customer accounts, and a customer's token gives no access to a queue. The queue shows dishes and times, not who or where the customer is.
+
 ## The attack suite
 
 `backend/tests/test_security.py` runs 43 attack tests on the running application through the web API, MCP and chat. Run it with `uv run pytest tests/test_security.py` from `backend/`.

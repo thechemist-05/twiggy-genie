@@ -17,8 +17,20 @@ export default defineConfig({
     { name: "desktop", use: desktop, grepInvert: /@clock/ },
     { name: "phone", use: phone, grepInvert: /@clock/ },
     // These move the server's clock, which every test shares, so they run after the rest.
-    { name: "desktop clock", use: desktop, grep: /@clock/, dependencies: ["desktop", "phone"] },
-    { name: "phone clock", use: phone, grep: /@clock/, dependencies: ["desktop clock"] },
+    {
+      name: "desktop clock",
+      use: desktop,
+      grep: /@clock/,
+      dependencies: ["desktop", "phone"],
+      workers: 1,
+    },
+    {
+      name: "phone clock",
+      use: phone,
+      grep: /@clock/,
+      dependencies: ["desktop clock"],
+      workers: 1,
+    },
   ],
   webServer: [
     {

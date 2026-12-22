@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Plate } from "@/components/plate";
 import { Stage } from "@/components/stage";
 import { Failed, Loading } from "@/components/states";
-import { date, rupees, STATUS_TEXT, time } from "@/lib/format";
+import { date, moment, rupees, statusText, time } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import type { Order } from "@/lib/types";
 
@@ -73,6 +73,11 @@ function Row({ order: o }: { order: Order }) {
           <span className="mt-1 block leading-snug">
             {o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}
           </span>
+          {o.scheduled_for && (
+            <span className="mt-1 block font-semibold">
+              Pre-order for {moment(o.scheduled_for)}
+            </span>
+          )}
           <span className="mt-1 block text-base text-soft">
             Ordered {date(o.placed_at)}, {time(o.placed_at)}
           </span>
@@ -80,7 +85,7 @@ function Row({ order: o }: { order: Order }) {
         <span className="flex flex-col items-end gap-2 self-start sm:self-center">
           <span className="text-2xl font-extrabold tabular-nums">{rupees(o.total)}</span>
           <span className={active ? "chip bg-yolk" : "text-base text-soft"}>
-            {STATUS_TEXT[o.status]}
+            {statusText(o.status, o)}
           </span>
         </span>
       </Link>

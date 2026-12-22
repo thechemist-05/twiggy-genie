@@ -75,6 +75,23 @@ class Order(Base):
         CheckConstraint("total = subtotal + charges_total", name="total_adds_up"),
         CheckConstraint("prep_minutes > 0", name="prep_positive"),
         CheckConstraint("eta_minutes >= prep_minutes", name="eta_covers_prep"),
+        CheckConstraint(
+            "status <> 'SCHEDULED' OR "
+            "(scheduled_for IS NOT NULL AND next_transition_at IS NOT NULL)",
+            name="scheduled_has_a_time",
+        ),
+        Index(
+            "ix_orders_restaurant_id_scheduled_for",
+            "restaurant_id",
+            "scheduled_for",
+            postgresql_where=text("scheduled_for IS NOT NULL"),
+        ),
+        Index(
+            "ix_orders_kitchen",
+            "restaurant_id",
+            "starts_at",
+            postgresql_where=text("next_transition_at IS NOT NULL"),
+        ),
         Index("ix_orders_user_id_placed_at", "user_id", "placed_at"),
         Index(
             "ix_orders_due_transition",
@@ -98,11 +115,18 @@ class Order(Base):
     prep_minutes: Mapped[int]
     eta_minutes: Mapped[int]
     placed_at: Mapped[CreatedAt]
+    # The delivery time the customer chose. Set for pre-orders only.
+    scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What the timetable counts from: placement, or for a pre-order the start of cooking.
+    starts_at: Mapped[Timestamp]
+    status_reason: Mapped[str | None] = mapped_column(String(300))  # why we cancelled it, if we did
     updated_at: Mapped[UpdatedAt]
     # Polled by the order-status service. NULL once the order is delivered or cancelled.
     next_transition_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    items: Mapped[list["OrderItem"]] = relationship(passive_deletes=True)
+    items: Mapped[list["OrderItem"]] = relationship(
+        passive_deletes=True, cascade="all, delete-orphan"
+    )
     events: Mapped[list["OrderStatusEvent"]] = relationship(
         order_by="OrderStatusEvent.id", passive_deletes=True
     )

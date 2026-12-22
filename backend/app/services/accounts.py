@@ -31,7 +31,7 @@ class Principal:
     """The authenticated user, always resolved from a verified token."""
 
     user_id: uuid.UUID
-    token_id: uuid.UUID
+    token_id: uuid.UUID | None
     diet: Diet
     allergens: frozenset[str]
     city: str
@@ -119,9 +119,18 @@ def authenticate(session: Session, token: str, now: datetime) -> Principal:
             ErrorCode.UNAUTHENTICATED, "The token is missing, unknown, expired or revoked."
         )
     record, profile = found
+    return _principal(session, profile, record.id)
+
+
+def customer(session: Session, user_id: uuid.UUID) -> Principal:
+    """The person an order belongs to, when the server itself acts on it. Holds no token."""
+    return _principal(session, users.profile(session, user_id), None)
+
+
+def _principal(session: Session, profile: UserProfile, token_id: uuid.UUID | None) -> Principal:
     return Principal(
         user_id=profile.user_id,
-        token_id=record.id,
+        token_id=token_id,
         diet=profile.diet,
         allergens=frozenset(users.allergens(session, profile.user_id)),
         city=profile.city,
@@ -130,7 +139,8 @@ def authenticate(session: Session, token: str, now: datetime) -> Principal:
 
 
 def logout(session: Session, who: Principal, now: datetime) -> None:
-    users.revoke_token(session, who.token_id, now)
+    if who.token_id:
+        users.revoke_token(session, who.token_id, now)
 
 
 def address_view(address: Address) -> AddressView:

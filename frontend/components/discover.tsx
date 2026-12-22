@@ -64,9 +64,14 @@ function Table() {
   const name = profile?.name?.split(" ")[0];
   const title = `What do you feel like${name ? `, ${name}` : ""}?`;
   const { weather, period, city } = data ?? {};
+  const later = data?.dishes[0]?.preorder ?? false;
   const why =
     period &&
-    (weather?.kind ? `${WEATHER[weather.kind]} ${SHORT[period] ?? period}` : TITLES[period]);
+    (later
+      ? "Restaurants are closed now, so order ahead"
+      : weather?.kind
+        ? `${WEATHER[weather.kind]} ${SHORT[period] ?? period}`
+        : TITLES[period]);
 
   return (
     <section
@@ -226,8 +231,8 @@ const CHOICES: [string, string, [string, string][]][] = [
     "open_only",
     "Open or closed",
     [
-      ["", "Open now"],
-      ["false", "Open and closed"],
+      ["", "Open and closed"],
+      ["true", "Open now"],
     ],
   ],
   [
@@ -246,6 +251,7 @@ function Restaurants({ chosen }: { chosen: URLSearchParams }) {
   const { profile } = useShop();
   const router = useRouter();
   const query = new URLSearchParams(chosen);
+  if (!query.has("open_only")) query.set("open_only", "false"); // closed ones take pre-orders
   query.set("limit", "50");
   query.set("dishes_per_restaurant", "3");
   const { data, error, loading, retry } = useLoad<SearchResult>(`/restaurants?${query}`);
@@ -403,20 +409,33 @@ function Restaurant({ of: r }: { of: RestaurantMatch }) {
           Open {r.open_hours}
         </p>
         {!r.accepting_orders && <p className="mt-1 font-semibold text-hot">{r.closed_reason}</p>}
+        {r.taking_preorders && <p className="chip my-3 bg-yolk">Pre-order for later</p>}
         <Link href={`/restaurants/${r.restaurant_id}`} className="link mt-4 bar:mt-auto">
           See the whole menu
         </Link>
       </div>
-      <ul className="relative -mx-3 flex snap-x gap-3 overflow-x-auto px-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">
+      <ul
+        aria-label={`Dishes at ${r.name}`}
+        // With no buttons inside, the strip itself has to take the focus so that keys can scroll it.
+        tabIndex={r.accepting_orders || r.taking_preorders ? undefined : 0}
+        className="relative -mx-3 flex snap-x gap-3 overflow-x-auto px-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0"
+      >
         {r.dishes.map((dish) => (
-          <Tile key={dish.dish_id} dish={dish} open={r.accepting_orders} />
+          <Tile
+            key={dish.dish_id}
+            dish={dish}
+            open={r.accepting_orders}
+            later={r.taking_preorders}
+          />
         ))}
       </ul>
     </li>
   );
 }
 
-function Tile({ dish, open }: { dish: MatchingDish; open: boolean }) {
+function Tile(props: { dish: MatchingDish; open: boolean; later: boolean }) {
+  const { dish, later } = props;
+  const open = props.open || later;
   return (
     <li className="turns flex w-60 shrink-0 snap-start flex-col rounded-3xl bg-paper p-4 sm:w-auto">
       <div className="flex items-start justify-between gap-2">
@@ -437,7 +456,7 @@ function Tile({ dish, open }: { dish: MatchingDish; open: boolean }) {
       </p>
       <div className="mt-auto">
         {open ? (
-          <AddDish dish={dish} small />
+          <AddDish dish={dish} small later={later} />
         ) : (
           <span className="font-semibold text-hot">Closed right now.</span>
         )}

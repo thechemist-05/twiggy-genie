@@ -45,7 +45,9 @@ export function Quantity({ dishId, name, value }: { dishId: string; name: string
 }
 
 /** Add, or change how many. The quantity shown is the backend's. */
-export function AddDish({ dish, small = false }: { dish: Dish; small?: boolean }) {
+export function AddDish(props: { dish: Dish; small?: boolean; later?: boolean }) {
+  const { dish, small = false, later = false } = props; // `later`: the restaurant is closed now
+  const verb = later ? "Pre-order" : "Add";
   const { cart, add, busy } = useShop();
   const inCart = cart?.items.find((item) => item.dish_id === dish.dish_id)?.quantity;
   if (inCart) return <Quantity dishId={dish.dish_id} name={dish.name} value={inCart} />;
@@ -54,10 +56,10 @@ export function AddDish({ dish, small = false }: { dish: Dish; small?: boolean }
       type="button"
       className={`button-main shrink-0 ${small ? "small" : ""}`}
       disabled={busy}
-      aria-label={`Add ${dish.name}`}
+      aria-label={`${verb} ${dish.name}`}
       onClick={() => void add(dish.dish_id)}
     >
-      Add
+      {verb}
     </button>
   );
 }
@@ -74,10 +76,11 @@ interface Props {
   from?: ReactNode;
   /** Why it cannot be added, in the backend's words. */
   blocked?: string | null;
+  later?: boolean;
 }
 
 /** One dish on a menu. */
-export function DishRow({ dish, from, blocked }: Props) {
+export function DishRow({ dish, from, blocked, later }: Props) {
   const why = blocked ?? (dish.available ? null : "Not available right now.");
   return (
     <li className="turns settle grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b-2 border-line py-4 sm:grid-cols-[6rem_minmax(0,1fr)_auto]">
@@ -99,7 +102,7 @@ export function DishRow({ dish, from, blocked }: Props) {
       </div>
       <div className="flex flex-col items-end gap-2">
         <span className="text-xl font-bold tabular-nums">{rupees(dish.price)}</span>
-        {!why && <AddDish dish={dish} small />}
+        {!why && <AddDish dish={dish} small later={later} />}
       </div>
     </li>
   );

@@ -67,7 +67,8 @@ def _usual(
         problems += [c.message for c in conflicts_for(dish, who)]
         if not dish.is_available:
             problems.append(f"{dish.name} is not available now.")
-    if restaurant and (reason := closed(restaurant, now)):
+    # Outside its hours a restaurant still takes pre-orders, so only a real closure is a problem.
+    if restaurant and not restaurant.is_open and (reason := closed(restaurant, now)):
         problems.append(reason)
     return Usual(
         restaurant_id=past[0].restaurant_id,

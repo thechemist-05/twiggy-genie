@@ -175,6 +175,8 @@ No further dataset files are needed.
 
 **Redesign, 2026-12-23.** Every page was redrawn around a five-colour palette (Spicy Ember, Noodle Cream, Matcha Leaf, Yolk Blaze, Tofu Silk): a floating toolbar, a coloured opening panel on each page, a turning wheel of suggested dishes, a drawing for each of the 46 dishes, light mode by default and a dark mode switch. Nothing in the backend changed. 38 of 38 browser tests pass. The accessibility checks now cover checkout and seven pages in both modes, and sideways scrolling is checked at four widths.
 
+**Pre-orders, 2026-12-23.** A closed restaurant now takes orders for later. The customer picks a delivery day and time at checkout, and can change the time, change the dishes or cancel. The order waits in a queue of its own, goes to the restaurant when cooking is due, and is then tracked to the door. Restaurants have a page with their active and scheduled orders. Migration `0003` keeps existing orders. New: `services/slots.py`, `services/preorders.py`, `services/kitchen.py`, `components/delivery-time.tsx`, `app/kitchen/`. 472 of 472 backend tests pass, 44 of them only for pre-orders, and 44 of 44 browser tests. One browser test orders from a closed restaurant at 03:00 and follows it to "Delivered", with the real server doing the hand-over. The home page now lists closed restaurants after open ones. The look is unchanged. **Not checked yet:** pre-orders in chat with the real Gemini model, because the day's free requests were used up.
+
 | Acceptance criterion | State |
 | --- | --- |
 | Responsive pages for every listed area | Met |

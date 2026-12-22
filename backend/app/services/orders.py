@@ -5,7 +5,7 @@ import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -37,8 +37,11 @@ from app.schemas import (
     StatusEvent,
 )
 from app.security import digest, new_secret
+from app.services import slots
 from app.services.accounts import Principal, delivery_address
 from app.services.carts import (
+    LOCKED,
+    can_change,
     cart_lines,
     charges,
     check_dish,
@@ -64,6 +67,8 @@ class Quote:
     prep_minutes: int
     eta_minutes: int
     budget_excess: int
+    deliver_at: datetime | None = None  # set for a pre-order
+    changing: Order | None = None  # the pre-order this cart changes, locked
 
     def delivery(self) -> DeliveryAddress:
         return DeliveryAddress(
@@ -86,6 +91,10 @@ class Quote:
                 self.address.lng,
             ],
         }
+        if self.deliver_at:
+            agreed["deliver_at"] = self.deliver_at.astimezone(UTC).isoformat()
+        if self.changing:
+            agreed["changes"] = str(self.changing.id)
         return hashlib.sha256(json.dumps(agreed, sort_keys=True).encode()).hexdigest()
 
 
@@ -95,6 +104,9 @@ def _quote(
     address_id: uuid.UUID | None,
     max_total: int | None,
     now: datetime,
+    deliver_at: datetime | None = None,
+    *,
+    placing: bool = False,
 ) -> Quote:
     """Lock the cart and apply every ordering rule. Preview and placement both go through here."""
     cart = carts.lock_active(session, who.user_id)
@@ -105,13 +117,30 @@ def _quote(
     if restaurant is None:
         raise RuntimeError("cart refers to a missing restaurant")
     session.refresh(restaurant)
+    changing = None
+    if cart.changing_order_id:
+        changing = orders.lock(session, who.user_id, cart.changing_order_id)
+        if changing is None or not can_change(changing, now):
+            raise DomainError(ErrorCode.ORDER_LOCKED, LOCKED)
+        deliver_at = deliver_at or changing.scheduled_for
+        address_id = address_id or uuid.UUID(changing.delivery_address["address_id"])
     for _, dish in rows:
         check_dish(dish, who)
     address = delivery_address(session, who, address_id)
     if address is None:
         raise DomainError(ErrorCode.ADDRESS_REQUIRED, "Add a delivery address first.")
     point = (address.lat, address.lng)
-    check_restaurant(restaurant, point, now)
+    eta = eta_minutes(rows, restaurant, point)
+    try:
+        check_restaurant(restaurant, point, now, for_later=deliver_at is not None)
+    except DomainError as exc:
+        if exc.code is ErrorCode.RESTAURANT_CLOSED and restaurant.is_open:
+            exc.message += " You can pre-order by choosing a delivery time."
+            free = slots.available(session, restaurant, eta, now)
+            exc.details["first_delivery_times"] = [s.isoformat() for s in free[:4]]
+        raise
+    if deliver_at:
+        slots.check(session, restaurant, eta, deliver_at, now, changing=changing, placing=placing)
 
     lines, extra = cart_lines(rows), charges()
     subtotal = sum(line.line_total for line in lines)
@@ -133,8 +162,10 @@ def _quote(
         subtotal=subtotal,
         total=total,
         prep_minutes=max(d.prep_minutes for _, d in rows),
-        eta_minutes=eta_minutes(rows, restaurant, point),
+        eta_minutes=eta,
         budget_excess=max(0, total - who.default_budget) if who.default_budget else 0,
+        deliver_at=deliver_at,
+        changing=changing,
     )
 
 
@@ -173,8 +204,9 @@ def preview_order(
     *,
     address_id: uuid.UUID | None = None,
     max_total: int | None = None,
+    deliver_at: datetime | None = None,
 ) -> OrderPreview:
-    quote = _quote(session, who, address_id, max_total, now)
+    quote = _quote(session, who, address_id, max_total, now, deliver_at)
     # Only the newest preview can be confirmed.
     carts.invalidate_confirmations(session, quote.cart.id, now)
     shown = {
@@ -183,6 +215,7 @@ def preview_order(
         "eta_minutes": quote.eta_minutes,
         "max_total": max_total,
         "budget_excess": quote.budget_excess,
+        "deliver_at": quote.deliver_at.isoformat() if quote.deliver_at else None,
     }
     code, record = _issue_confirmation(session, who, quote, shown, now)
     return OrderPreview(
@@ -193,6 +226,8 @@ def preview_order(
         total=quote.total,
         delivery_address=quote.delivery(),
         eta_minutes=quote.eta_minutes,
+        deliver_at=quote.deliver_at,
+        changes_order_id=quote.changing.id if quote.changing else None,
         diet=who.diet,
         allergens_avoided=sorted(who.allergens),
         warnings=total_warnings(quote.total, who),
@@ -231,7 +266,16 @@ def place_order(
         )
 
     try:
-        quote = _quote(session, who, record.address_id, record.snapshot["max_total"], now)
+        agreed_time = record.snapshot.get("deliver_at")
+        quote = _quote(
+            session,
+            who,
+            record.address_id,
+            record.snapshot["max_total"],
+            now,
+            datetime.fromisoformat(agreed_time) if agreed_time else None,
+            placing=True,
+        )
     except DomainError as exc:
         if exc.code is ErrorCode.NOT_FOUND:
             raise DomainError(
@@ -264,40 +308,62 @@ def place_order(
         )
     return PlaceResult(
         status="placed",
-        message="Order placed.",
-        order=order_view(_create_order(session, who, quote, record, now), quote.restaurant.name),
+        message=(
+            "Pre-order changed."
+            if quote.changing
+            else "Pre-order scheduled."
+            if quote.deliver_at
+            else "Order placed."
+        ),
+        order=order_view(_save_order(session, who, quote, record, now), quote.restaurant.name, now),
         total=quote.total,
     )
 
 
-def _next_due(order: Order) -> datetime | None:
+def next_due(order: Order) -> datetime | None:
+    settings = get_settings()
     return due_at(
         order.status,
-        placed_at=order.placed_at,
+        starts_at=order.starts_at,
         prep_minutes=order.prep_minutes,
         eta_minutes=order.eta_minutes,
-        scale=get_settings().order_time_scale,
+        scale=settings.order_time_scale,
+        preorder_lead=settings.preorder_lead_minutes if order.scheduled_for else None,
     )
 
 
-def _create_order(
+def schedule(order: Order, deliver_at: datetime) -> None:
+    """Set when a pre-order is cooked, so that the food arrives at `deliver_at`."""
+    order.scheduled_for = deliver_at
+    order.starts_at = deliver_at - timedelta(
+        minutes=order.eta_minutes * get_settings().order_time_scale
+    )
+    order.next_transition_at = next_due(order)
+
+
+def _save_order(
     session: Session, who: Principal, quote: Quote, record: OrderConfirmation, now: datetime
 ) -> Order:
-    order = Order(
+    order = quote.changing or Order(
         user_id=who.user_id,
         restaurant_id=quote.restaurant.id,
-        confirmation_id=record.id,
-        status=OrderStatus.PLACED,
-        delivery_address=quote.delivery().model_dump(mode="json"),
-        subtotal=quote.subtotal,
-        charges=[c.model_dump() for c in quote.charges],
-        charges_total=quote.total - quote.subtotal,
-        total=quote.total,
-        prep_minutes=quote.prep_minutes,
-        eta_minutes=quote.eta_minutes,
+        status=OrderStatus.SCHEDULED if quote.deliver_at else OrderStatus.PLACED,
         placed_at=now,
+        starts_at=now,
     )
-    order.next_transition_at = _next_due(order)
+    if quote.changing:
+        order.items = []
+        session.flush()  # the old lines go first: a dish appears once in an order
+    else:
+        order.events = [OrderStatusEvent(status=order.status, at=now)]
+    order.confirmation_id = record.id
+    order.delivery_address = quote.delivery().model_dump(mode="json")
+    order.subtotal = quote.subtotal
+    order.charges = [c.model_dump() for c in quote.charges]
+    order.charges_total = quote.total - quote.subtotal
+    order.total = quote.total
+    order.prep_minutes = quote.prep_minutes
+    order.eta_minutes = quote.eta_minutes
     order.items = [
         OrderItem(
             dish_id=line.dish_id,
@@ -307,14 +373,20 @@ def _create_order(
         )
         for line in quote.lines
     ]
-    order.events = [OrderStatusEvent(status=OrderStatus.PLACED, at=now)]
+    if quote.deliver_at:
+        schedule(order, quote.deliver_at)
+    else:
+        order.next_transition_at = next_due(order)
     session.add(order)
     quote.cart.status = CartStatus.ORDERED
+    quote.cart.changing_order_id = None
     session.flush()
     return order
 
 
-def order_view(order: Order, restaurant_name: str) -> OrderView:
+def order_view(
+    order: Order, restaurant_name: str, now: datetime, problem: str | None = None
+) -> OrderView:
     minutes = order.eta_minutes * get_settings().order_time_scale
     return OrderView(
         order_id=order.id,
@@ -334,43 +406,86 @@ def order_view(order: Order, restaurant_name: str) -> OrderView:
         placed_at=order.placed_at,
         eta_minutes=order.eta_minutes,
         estimated_delivery_at=(
-            order.placed_at + timedelta(minutes=minutes) if order.next_transition_at else None
+            order.starts_at + timedelta(minutes=minutes) if order.next_transition_at else None
         ),
+        is_preorder=order.scheduled_for is not None,
+        scheduled_for=order.scheduled_for,
         can_cancel=order.status in CANCELLABLE,
+        can_change=can_change(order, now),
+        changes_until=(order.next_transition_at if order.status is OrderStatus.SCHEDULED else None),
+        problem=problem,
+        status_reason=order.status_reason,
         history=[StatusEvent(status=e.status, at=e.at) for e in order.events],
     )
 
 
-def _view(session: Session, order: Order) -> OrderView:
+def view_order(session: Session, who: Principal, order: Order, now: datetime) -> OrderView:
     restaurant = catalog.restaurant(session, order.restaurant_id)
-    return order_view(order, restaurant.name if restaurant else order.restaurant_id)
+    if restaurant is None:
+        raise RuntimeError("order refers to a missing restaurant")
+    waiting = order.status is OrderStatus.SCHEDULED
+    problem = release_problem(session, who, order, restaurant) if waiting else None
+    return order_view(order, restaurant.name, now, problem)
 
 
-def track_order(session: Session, who: Principal, order_id: uuid.UUID) -> OrderView:
+def release_problem(
+    session: Session, who: Principal, order: Order, restaurant: Restaurant
+) -> str | None:
+    """Why a waiting pre-order could not be cooked, judged by how things are now."""
+    if not restaurant.is_open:
+        return f"{restaurant.name} is closed and is not taking orders."
+    if order.scheduled_for and not slots.fits_hours(
+        restaurant, order.eta_minutes, order.scheduled_for
+    ):
+        return (
+            f"{restaurant.name} changed its opening hours to {restaurant.open_hours} India time, "
+            "so it cannot deliver at the time you chose."
+        )
+    for item in order.items:
+        dish = catalog.dish(session, item.dish_id)
+        if dish is None:
+            return f"{item.dish_name} is no longer on the menu."
+        try:
+            check_dish(dish, who)
+        except DomainError as exc:
+            return exc.message
+    return None
+
+
+def locked(session: Session, who: Principal, order_id: uuid.UUID) -> Order:
+    order = orders.lock(session, who.user_id, order_id)
+    if order is None:
+        raise DomainError(ErrorCode.NOT_FOUND, "You have no order with that id.")
+    return order
+
+
+def track_order(session: Session, who: Principal, order_id: uuid.UUID, now: datetime) -> OrderView:
     order = orders.get(session, who.user_id, order_id)
     if order is None:
         raise DomainError(ErrorCode.NOT_FOUND, "You have no order with that id.")
-    return _view(session, order)
+    return view_order(session, who, order, now)
 
 
 def order_history(
-    session: Session, who: Principal, limit: int = 20, offset: int = 0
+    session: Session, who: Principal, now: datetime, limit: int = 20, offset: int = 0
 ) -> list[OrderView]:
-    return [_view(session, o) for o in orders.history(session, who.user_id, limit, offset)]
+    found = orders.history(session, who.user_id, limit, offset)
+    return [view_order(session, who, o, now) for o in found]
 
 
-def move_order(session: Session, order: Order, target: OrderStatus, now: datetime) -> None:
+def move_order(
+    session: Session, order: Order, target: OrderStatus, now: datetime, reason: str | None = None
+) -> None:
     ensure_transition(order.status, target)
     order.status = target
-    order.next_transition_at = _next_due(order)
+    order.status_reason = reason
+    order.next_transition_at = next_due(order)
     session.add(OrderStatusEvent(order_id=order.id, status=target, at=now))
     session.flush()
 
 
 def cancel_order(session: Session, who: Principal, order_id: uuid.UUID, now: datetime) -> OrderView:
-    order = orders.lock(session, who.user_id, order_id)
-    if order is None:
-        raise DomainError(ErrorCode.NOT_FOUND, "You have no order with that id.")
+    order = locked(session, who, order_id)
     move_order(session, order, OrderStatus.CANCELLED, now)
     session.expire(order)
-    return _view(session, order)
+    return view_order(session, who, order, now)

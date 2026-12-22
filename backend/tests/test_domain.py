@@ -103,6 +103,7 @@ def test_only_listed_transitions_are_allowed() -> None:
     allowed = {
         (s.PLACED, s.ACCEPTED), (s.ACCEPTED, s.PREPARING), (s.PREPARING, s.OUT_FOR_DELIVERY),
         (s.OUT_FOR_DELIVERY, s.DELIVERED), (s.PLACED, s.CANCELLED), (s.ACCEPTED, s.CANCELLED),
+        (s.SCHEDULED, s.ACCEPTED), (s.SCHEDULED, s.CANCELLED),
     }  # fmt: skip
     for current in s:
         for target in s:
@@ -117,9 +118,23 @@ def test_timetable_ends_on_the_quoted_delivery_time() -> None:
     placed = datetime(2026, 1, 1, tzinfo=UTC)
 
     def due(status: OrderStatus) -> datetime | None:
-        return due_at(status, placed_at=placed, prep_minutes=20, eta_minutes=35, scale=1)
+        return due_at(status, starts_at=placed, prep_minutes=20, eta_minutes=35, scale=1)
 
-    steps = [due(s) for s in list(OrderStatus)[:4]]
+    steps = [due(s) for s in list(OrderStatus)[1:5]]
     assert steps == [placed + timedelta(minutes=m) for m in (1, 2, 20, 35)]
     assert due(OrderStatus.DELIVERED) is None
     assert due(OrderStatus.CANCELLED) is None
+
+
+def test_a_preorder_reaches_the_kitchen_before_cooking_and_arrives_on_time() -> None:
+    cooking = datetime(2026, 1, 1, tzinfo=UTC)
+    steps = [
+        due_at(s, starts_at=cooking, prep_minutes=20, eta_minutes=35, scale=1, preorder_lead=5)
+        for s in (
+            OrderStatus.SCHEDULED,
+            OrderStatus.ACCEPTED,
+            OrderStatus.PREPARING,
+            OrderStatus.OUT_FOR_DELIVERY,
+        )
+    ]
+    assert steps == [cooking + timedelta(minutes=m) for m in (-5, 0, 20, 35)]

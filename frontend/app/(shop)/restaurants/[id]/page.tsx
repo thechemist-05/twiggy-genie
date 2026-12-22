@@ -25,7 +25,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { restaurant: r, dishes } = data;
   const fits = dishes.filter((d) => d.suitable_for_you);
   const others = dishes.filter((d) => !d.suitable_for_you);
-  const closed = r.accepting_orders ? null : "Closed right now.";
+  const closed = r.accepting_orders || r.taking_preorders ? null : "Closed right now.";
   const [first, second] = (fits.length ? fits : dishes).toSorted((a, b) => b.rating - a.rating);
   return (
     <>
@@ -58,6 +58,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         {r.closed_reason && (
           <p className="mt-4 w-fit rounded-2xl bg-matcha px-5 py-3 font-semibold text-tofu">
             {r.closed_reason}
+            {r.taking_preorders &&
+              " You can still order: choose a delivery time at checkout and it will be scheduled."}
           </p>
         )}
         <Link
@@ -74,7 +76,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         )}
         <ul className="mt-3 grid gap-x-12 bar:grid-cols-2">
           {fits.map((dish) => (
-            <DishRow key={dish.dish_id} dish={dish} blocked={closed} />
+            <DishRow key={dish.dish_id} dish={dish} blocked={closed} later={r.taking_preorders} />
           ))}
         </ul>
         {others.length > 0 && (

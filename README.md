@@ -66,7 +66,11 @@ curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-ty
   -d '{"message":"order something spicy under 300"}'
 ```
 
-**Restaurants keep India hours.** 108 of 120 open 10:00 to 23:00 and 12 open 18:00 to 02:00. Between 02:00 and 10:00 India time nothing can be ordered, and search returns nothing unless `open_only=false`. To run at any hour, set `ENFORCE_OPEN_HOURS=false`. The nine restaurants marked closed stay closed either way.
+**Restaurants keep India hours.** 108 of 120 open 10:00 to 23:00 and 12 open 18:00 to 02:00. Between 02:00 and 10:00 India time nothing can be delivered straight away, and API search returns nothing unless `open_only=false`. A closed restaurant still takes pre-orders. To run at any hour, set `ENFORCE_OPEN_HOURS=false`. The nine restaurants marked closed in the dataset have no reopening time, so they take no orders and no pre-orders either way.
+
+**Pre-orders.** At checkout, choose a delivery day and time, up to seven days ahead. The order waits in a queue of its own and goes to the restaurant five minutes before cooking has to start. Until then its time and dishes can be changed, and it can be cancelled until cooking starts. The rules are in [ARCHITECTURE.md](ARCHITECTURE.md#pre-orders).
+
+**The restaurant's queue.** `/kitchen` in the web app shows one restaurant its active orders and its pre-orders to come. It opens with that restaurant's key, made with `npm run kitchen-key R001` in `local/`, or `uv run python -m app.kitchen_key R001` in `backend/`. The key is shown once, and making a new one ends the old one.
 
 ## Documents
 

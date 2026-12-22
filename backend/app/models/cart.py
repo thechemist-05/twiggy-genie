@@ -30,6 +30,10 @@ class Cart(Base):
     )
     # Bumped by every change. A confirmation is only valid for the version it was issued against.
     version: Mapped[int] = mapped_column(default=0)
+    # Set while the cart holds the dishes of a pre-order its owner is changing.
+    changing_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="SET NULL", use_alter=True)
+    )
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
 

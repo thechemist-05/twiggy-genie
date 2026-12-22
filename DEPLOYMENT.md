@@ -49,4 +49,4 @@ npx @modelcontextprotocol/inspector --cli $BACKEND/mcp --transport http \
 
 Then, in the web app: create an account, add a dish, place an order and watch the status change without reloading. Ask Genie for something, and check that its reply appears word by word. If it arrives all at once, a proxy is holding back the stream.
 
-Remember that nothing can be ordered between 02:00 and 10:00 India time unless `ENFORCE_OPEN_HOURS=false`.
+Remember that between 02:00 and 10:00 India time only pre-orders are taken, unless `ENFORCE_OPEN_HOURS=false`.
