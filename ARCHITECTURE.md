@@ -128,11 +128,25 @@ sequenceDiagram
 - **What counts as approval.** `approval.py` accepts a message only when every word is in a small English and Hinglish vocabulary and it says yes. A bare "yes" counts only as a direct answer to the preview. "Ok" does not count. The button under a preview approves only that preview.
 - **Fixed text.** The preview, the second request above ₹2,000 and the order result are written by code, so they are always shown in full.
 - **Constraints.** Kept as data in `conversations.state`. Code adds them to every search and preview, even when the model forgets. An allergy mentioned only in chat is also checked before a dish is added.
-- **Facts.** Each step gets the real cart, the profile, the last three orders and dishes seen in the chat. The last three orders are read directly from the order service, because no MCP tool lists orders.
-- **Provider.** `provider.py` defines one `stream` method. `gemini.py` implements it with `gemini-3.8-flash`. If that is overloaded, over its limit or silent for ten seconds, the reply comes from `gemini-3.6-flash` or `gemini-3.5-flash-lite`. Each reply records which models it used. Another provider needs one more class.
+- **Facts.** Each step gets the real cart, the profile, the last three orders, usual orders, the time of day, the weather if known, and dishes seen in the chat. The last three orders are read directly from the order service, because no MCP tool lists orders.
+- **Provider.** `provider.py` defines one `stream` method. `gemini.py` implements it with `gemini-3.5-flash-lite`. If that is overloaded, over its limit or silent for ten seconds, the reply comes from `gemini-3.8-flash` or `gemini-3.6-flash`. Each reply records which models it used. Another provider needs one more class.
 - **Outage.** If no model answers, the waiting preview is cancelled, because the message may have asked for a change that was not made.
 - **Closed page.** A turn runs in the background, so an approved order is finished and recorded even if the browser leaves.
 - **One process.** The check that stops two turns at once in a conversation is held in memory. Ordering safety does not depend on it.
+
+## Web app
+
+`frontend/` holds pages and no commerce rules. Prices, totals, delivery times, warnings and refusals are shown as the backend sends them.
+
+- **Session.** The browser calls only `/api` on the web app. A route there forwards to the backend and keeps the token in an httpOnly cookie, so page scripts cannot read it. It adds no other logic.
+- **One cart.** After every change, from a page or from Genie, the cart shown is the one the backend returned.
+- **Live updates.** Chat replies and order status are read as Server-Sent Events. If the tracking stream drops, the page reconnects with growing pauses.
+- **Voice.** The browser's own speech recognition and speech output. The words appear in the message box to be checked before sending, unless the user turns on sending at once. Without support or permission, typing still works.
+
+## Memory and suggestions
+
+- **Usual orders** are worked out from real orders that were not cancelled, so one cannot be invented. The user can edit, forget or switch them off. Ordering one goes through the same cart checks as any dish.
+- **Suggestions** are ordinary search results for dishes that suit the time of day, so profile rules always apply. Weather comes from Open-Meteo. If it does not answer, no weather is shown and only the time counts.
 
 ## Risks
 

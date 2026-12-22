@@ -1,6 +1,6 @@
 # REST API
 
-Built in Phase 2, except the rows marked with a later phase. A running server has the full schemas at `/docs` and `/openapi.json`.
+A running server has the full schemas at `/docs` and `/openapi.json`.
 
 Every route except those marked public needs `Authorization: Bearer <token>`. The user always comes from the token. No route accepts a `user_id`.
 
@@ -11,7 +11,10 @@ Every route except those marked public needs `Authorization: Bearer <token>`. Th
 | `POST /api/auth/logout` | Revoke the current token |
 | `GET`, `PATCH /api/me` | Profile: name, city, diet, allergens, default budget |
 | `POST /api/me/addresses`; `POST /api/me/addresses/{id}/default`; `DELETE /api/me/addresses/{id}` | Delivery addresses, which `GET /api/me` lists. Without `lat` and `lng`, the city centre is used and marked approximate |
-| `GET`, `DELETE /api/me/preferences[/{key}]` | View and remove remembered preferences *(Phase 7)* |
+| `GET`, `PATCH /api/me/memory` | Usual orders, worked out from real orders. `{"enabled": false}` switches them off |
+| `PUT`, `DELETE /api/me/memory/usuals/{restaurant_id}` | Change or forget one |
+| `POST /api/me/memory/usuals/{restaurant_id}/cart` | Put one in the cart, with every cart rule applied |
+| `GET /api/suggestions` | Up to six dishes for the time of day and the weather. `weather` is null when unknown |
 | `GET /api/restaurants` | Search. Filters: `query`, `city`, `cuisine`, `restaurant_id`, `diet`, `exclude_allergens` (repeatable), `min_price`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `max_spice`, `open_only` (default true), `limit`, `dishes_per_restaurant`. `sort`: `relevance`, `rating`, `eta`, `price` |
 | `GET /api/restaurants/{id}`, `/{id}/menu`; `GET /api/dishes/{id}` | Details |
 | `GET /api/cart`; `POST /api/cart/items`; `PATCH`, `DELETE /api/cart/items/{dish_id}`; `DELETE /api/cart` | Cart |
@@ -20,7 +23,7 @@ Every route except those marked public needs `Authorization: Bearer <token>`. Th
 | `GET /api/orders`, `/{id}`; `POST /api/orders/{id}/cancel` | History, tracking, cancel |
 | `GET /api/orders/{id}/events` | Status stream (SSE) |
 | `POST /api/chat` | Genie reply stream (SSE), described below |
-| `GET /api/conversations`; `GET`, `DELETE /api/conversations/{id}` | Saved conversations |
+| `GET /api/conversations`; `GET`, `DELETE /api/conversations/{id}` | Saved conversations. The list gives each one's opening message as `title` |
 | `GET /healthz`, `/readyz` (public) | Process and database health |
 
 ## `POST /api/eval/token`

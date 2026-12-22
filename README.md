@@ -11,8 +11,8 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 3 | MCP server | **Complete** |
 | 4 | Genie agent | Complete, tested with `gemini-3.5-flash-lite` |
 | 5 | Security test suite | Complete |
-| 6 | Evaluation framework | Not started |
-| 7 | Web app, voice, Hinglish, tracking | Not started |
+| 6 | Evaluation framework | Built and tested. The full scored run has not been made yet |
+| 7 | Web app, voice, Hinglish, tracking | Built and tested in Chrome. Real speech and live weather not yet checked |
 | 8 | Deployment | Not started |
 
 The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP Inspector, see [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md).
@@ -28,7 +28,11 @@ make install
 make seed                 # migrates, imports, writes reports/
 make serve                # http://localhost:8000, interactive docs at /docs
 make check                # lint, types, tests
+make web                  # in a second terminal: the web app at http://localhost:3000
+make web-check            # lint, types, build, browser tests in Chrome
 ```
+
+The web app needs Node.js 22. It finds the backend at `BACKEND_URL`, which defaults to `http://127.0.0.1:8000`.
 
 Or, without Python installed: `docker compose up --build`, which migrates, seeds and serves in containers. This path has not been run yet: the build environment could not download the base images. Only the compose file's syntax has been checked.
 
@@ -43,7 +47,7 @@ curl -s localhost:8000/api/restaurants -G -H "Authorization: Bearer $TOKEN" \
   -d max_price=300 -d min_spice=3 -d max_eta_minutes=30 | jq
 ```
 
-Set `GEMINI_API_KEY` in `.env` to use Genie. Google's free plan allows 20 requests a day on `gemini-3.8-flash` and a reply uses 2 to 5, so regular use needs billing on the key. Then:
+Set `GEMINI_API_KEY` in `.env` to use Genie. The key this was built with, on Google's free plan, allows 500 requests a day on the main model, `gemini-3.5-flash-lite`. A reply uses 2 to 5. Then:
 
 ```bash
 curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
@@ -75,9 +79,13 @@ backend/
   app/models/      SQLAlchemy models
   app/ingest/      dataset import
   migrations/      Alembic
+  evals/           the 57 scored conversations
   tests/           run against real PostgreSQL
+frontend/
+  app/             pages, and the route that forwards /api to the backend
+  components/      what the pages are made of
+  lib/             API client, cart state, chat stream, voice
+  tests/           browser tests, desktop and phone sizes
 data/raw/          the official dataset, unmodified
 reports/           generated import report
 ```
-
-Later phases add `evals/` and `frontend/`.

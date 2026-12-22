@@ -17,6 +17,8 @@ Rules live in the backend services, with the database as a second line. The prom
 | Instructions hidden in restaurant descriptions | No response contains a description. Import also flags them, currently 8 of 120 | Built, tested in REST, MCP and the agent |
 | Agent places an order on a vague message | The model is never given `place_order`. Code places the order after checking the user's own words | Built, tested with a scripted hostile model and in real conversations |
 | Very large requests | Bodies over 256 KB are refused before parsing | Built, tested |
+| Page scripts stealing the web session | The token is in an httpOnly, SameSite=Lax cookie, Secure in production. Text from the model or a menu is never inserted as HTML | Built, tested in a browser |
+| Another site using the web session | Changes made with the cookie need an `Origin` that matches the site | Built, tested in a browser |
 | Secrets in logs | Bodies, tokens and confirmation ids are never logged, and validation errors omit the rejected input | Built, tested |
 
 An outside MCP client decides for itself when to call `place_order`. The backend can require a valid preview, but it cannot see whether a person agreed. The tool descriptions say to ask, `place_order` is marked destructive, and clients such as Claude Desktop show their own approval prompt.
@@ -33,7 +35,7 @@ The flags are pattern matches and can be evaded. That is why the control is leav
 
 ## Personal data
 
-Names, addresses and chat messages are stored readable in PostgreSQL, because the service needs them. Production must use disk encryption and TLS to the database. Secrets come only from environment variables, and `.env` is ignored by git.
+Names, addresses and chat messages are stored readable in PostgreSQL, because the service needs them. Production must use disk encryption and TLS to the database. Usual orders are derived from order history, are visible only to their owner, and can be switched off. Weather requests carry the coordinates of the city centre and nothing about the user. In some browsers, speech recognition sends sound to the browser's maker; the settings page says so. Secrets come only from environment variables, and `.env` is ignored by git.
 
 ## The attack suite
 

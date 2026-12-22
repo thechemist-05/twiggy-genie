@@ -162,3 +162,28 @@ No further dataset files are needed.
 - Genie called a placed order "on its way". It is now told what each status means.
 
 **Outstanding.** Rate limits count in one process, so they multiply if several copies of the server run. Registration reveals whether an email is taken.
+
+---
+
+## Phase 7 report
+
+**Built.** The web app: sign-in, restaurant discovery with filters, menus, live cart, two-step checkout, Genie chat, order history, live tracking, addresses, settings and voice. The backend gained usual orders, and suggestions by time of day and weather.
+
+**Files.** New: `frontend/`, `services/memory.py`, `services/suggestions.py`, `services/weather.py`, `domain/mealtimes.py`, `tests/test_memory.py`, `tests/browser_server.py`. New routes are in API_DOCUMENTATION.md.
+
+**Checks.** 423 of 423 backend tests and 32 of 32 browser tests pass. The browser tests run 16 cases in Chrome, at desktop and phone sizes, against the real backend with a scripted model. They include automated accessibility checks on six pages.
+
+| Acceptance criterion | State |
+| --- | --- |
+| Responsive pages for every listed area | Met |
+| Cart the same in chat, on pages and in the backend | Met |
+| Streaming chat with history, tool activity, confirmation, errors | Met with the scripted model. Not yet run in the browser with Gemini |
+| Live tracking with times | Met |
+| Usual orders: private, editable, never invented | Met |
+| Hinglish | Met in Phase 4 with the real model |
+| Voice | Built. Tests use a stand-in for the browser's recogniser. **Not verified with a real microphone** |
+| Weather suggestions | Built. Tests use fixed replies. **Not verified against the live service** |
+
+**Found and fixed.** The first full browser run had seven failures. All were faults in the tests, such as a clock shared between them.
+
+**Outstanding.** Only Chrome was tested. Speech recognition support differs by browser, and typing is the fallback.
