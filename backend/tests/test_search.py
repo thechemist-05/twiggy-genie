@@ -157,6 +157,20 @@ def test_an_empty_search_says_whether_other_limits_would_help(new_user: NewUser)
     assert "at any price" in result["notes"][0]
 
 
+def test_an_empty_cuisine_search_points_to_other_restaurants(new_user: NewUser) -> None:
+    user = new_user(diet="veg", city="Hyderabad", allergens=["soy"])
+    none, result = found(user, cuisine="Chinese")
+    assert none == set()
+    _, rest = found(user)
+    note = result["notes"][0]
+    assert f"{rest['total_restaurants']} restaurants with other cuisines" in note
+
+
+def test_a_closed_restaurant_searched_by_name_is_reported_as_closed(new_user: NewUser) -> None:
+    _, result = found(new_user(), query="spice junction 13")
+    assert any(n.startswith("Spice Junction 13 is closed now") for n in result["notes"])
+
+
 def test_bad_filters_are_refused(new_user: NewUser) -> None:
     user = new_user()
     for params in ({"max_price": -1}, {"city": "Atlantis"}, {"sort": "x"}, {"max_prise": 300}):

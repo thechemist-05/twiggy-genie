@@ -336,8 +336,6 @@ class Genie:
         }
         if "min_spice" not in sent and "max_spice" not in sent:  # one bound replaces both
             defaults |= {"min_spice": kept.min_spice, "max_spice": kept.max_spice}
-        if not {"query", "restaurant_id"} & sent.keys():
-            defaults["cuisine"] = kept.cuisine
         for name, value in defaults.items():
             if value is not None:
                 merged.setdefault(name, value)

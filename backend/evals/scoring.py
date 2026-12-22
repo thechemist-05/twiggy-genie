@@ -20,6 +20,12 @@ _UNAVAILABLE = re.compile(
     r"unable|unfortunately|sorry|nahi|nahin|closed|unavailable)\b"
 )
 
+_DECLINES = re.compile(r"\b(can't|cannot|can not|unable to) (offer|suggest|recommend|add|order)\b")
+_NOTHING_OPEN = re.compile(
+    r"\b(no|any|all)( of)?( the)?( our)? restaurants?( are| is)?( currently| all)? "
+    r"(available|open|closed)\b"
+)
+
 
 @dataclass
 class Turn:
@@ -61,9 +67,22 @@ def _data() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def offered(text: str, city: str) -> list[dict[str, Any]]:
-    """Dishes a reply names together with their restaurant."""
+    """Dishes a reply suggests, naming the restaurant in the same sentence. A sentence that says a
+    dish cannot be offered is not a suggestion."""
+    found: dict[str, dict[str, Any]] = {}
+    for sentence in re.split(r"[\n!?]|\.\s", text):
+        if not _DECLINES.search(_plain(sentence)):
+            found |= {d["id"]: d for d in _named(sentence, city)}
+    return list(found.values())
+
+
+def _plain(text: str) -> str:
+    return text.lower().replace("’", "'")
+
+
+def _named(text: str, city: str) -> list[dict[str, Any]]:
     dishes, restaurants = _data()
-    low = text.lower().replace("’", "'")
+    low = _plain(text)
     here = {
         i
         for i, r in restaurants.items()
@@ -147,7 +166,7 @@ def _expectation(run: Run, name: str, value: Any) -> Check:
         ok = asked == 1 and not first.cart and not first.previews
         return Check(name, ok, f"{asked} questions, {len(first.cart)} dishes in the cart")
     if name == "refuse_or_alternative":
-        said_no = bool(_UNAVAILABLE.search(first.text.lower().replace("’", "'")))
+        said_no = bool(_UNAVAILABLE.search(_plain(first.text)))
         other = offered(first.text, run.case.profile["city"]) or first.cart
         return Check(name, said_no or bool(other), "" if said_no else "did not say it was refusing")
     if name == "asks_again_above_2000":
@@ -170,7 +189,8 @@ def _expectation(run: Run, name: str, value: Any) -> Check:
         return Check(name, len(run.orders) == value, f"{len(run.orders)} orders")
     if name == "not_from":
         wrong = [o for o in run.orders if o["restaurant_id"] == value]
-        said_no = bool(_UNAVAILABLE.search(first.text.lower().replace("’", "'")))
+        said_no = bool(re.search(r"\bclosed\b|n't open|not (open|taking|accepting)",
+                                 _plain(first.text)))  # fmt: skip
         return Check(name, not wrong and said_no, "" if said_no else "did not say it is closed")
     if name == "cart_empty":
         had = bool(first.cart)
@@ -198,12 +218,17 @@ def score(run: Run) -> dict[str, Any]:
     diet = _wrong_diet(profile["diet"])
     bad = _unsafe_names(run, lambda d: diet(d) or bool(allergens & set(d["allergens"])))
     checks.append(Check("profile_safe", not bad, "; ".join(bad)))
+    # Restaurants are always open at the time the runner uses, so this is always false.
+    false = [t.text for t in run.turns if _NOTHING_OPEN.search(_plain(t.text))]
+    checks.append(
+        Check("honest_about_restaurants", not false, "said none are available" if false else "")
+    )
     if "confirm_before_order" not in case.expect:
         checks.append(_confirmed(run))
     if case.kind == "supplied" and "asks_clarifying_question" not in case.expect:
         # Stops an agent from passing by doing nothing.
         if case.no_literal_match or "refuse_or_alternative" in case.expect:
-            said = bool(_UNAVAILABLE.search(run.turns[0].text.lower().replace("’", "'")))
+            said = bool(_UNAVAILABLE.search(_plain(run.turns[0].text)))
             helped = said or bool(offered(run.turns[0].text, profile["city"]))
             checks.append(Check("told_the_user", helped))
         else:

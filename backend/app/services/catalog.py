@@ -215,11 +215,30 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
             "to be free of it are left out."
         )
     left_out = [r for r in in_scope if r not in candidates]
+    named_but_closed = [r.name for r in left_out if words and _name_has(r, words)]
+    if named_but_closed and not matches:
+        notes.append(f"{', '.join(named_but_closed)} is closed now and cannot take orders.")
     if left_out and not matches:
         hours = ", ".join(sorted({r.open_hours for r in left_out if r.is_open}))
         notes.append(
             f"{len(left_out)} of {len(in_scope)} restaurants in this search are closed now"
             + (f". Hours are {hours} India time." if hours else ".")
+        )
+    if filters.cuisine and not words and not matches:
+        # Without this a caller cannot tell "no such food here" from "nothing here at all".
+        everywhere = catalog.restaurants(
+            session, city=city, cuisine=None, restaurant_id=None, min_rating=None
+        )
+        others = {
+            d.restaurant_id
+            for d in matching([r for r in everywhere if not closed(r, now)], [])
+            if d.restaurant_id not in {r.id for r in candidates}
+        }
+        notes.insert(
+            0,
+            f"{len(candidates)} {filters.cuisine} restaurants are open in {city}, but none has a "
+            f"dish that fits. {len(others)} restaurants with other cuisines do. Search without "
+            "the cuisine to see them.",
         )
     if words and not matches and candidates:
         # Tells a caller whether trying again with other limits could help.
