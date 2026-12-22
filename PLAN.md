@@ -182,8 +182,8 @@ No further dataset files are needed.
 | Usual orders: private, editable, never invented | Met |
 | Hinglish | Met in Phase 4 with the real model |
 | Voice | Built. Tests use a stand-in for the browser's recogniser. **Not verified with a real microphone** |
-| Weather suggestions | Built. Tests use fixed replies. **Not verified against the live service** |
+| Weather suggestions | Built. Tests use fixed replies. The live service was called once and refused, because the build machine's shared address had used up its daily limit; no weather was shown, as intended. **A live success is not verified yet** |
 
 **Found and fixed.** The first full browser run had seven failures. All were faults in the tests, such as a clock shared between them.
 
-**Outstanding.** Only Chrome was tested. Speech recognition support differs by browser, and typing is the fallback.
+**Outstanding.** Only Chrome was tested. Speech recognition support differs by browser, and typing is the fallback. Open-Meteo's free service is for non-commercial use, so a commercial launch needs its paid plan.
