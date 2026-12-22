@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     database_url: str
+    public_url: str = "http://localhost:8000"
 
     # Commerce rules
     enforce_open_hours: bool = True

@@ -320,7 +320,7 @@ def test_background_service_moves_orders(
     user = new_user()
     order = user.place(ready(user))
     monkeypatch.setattr(get_settings(), "order_status_interval_seconds", 0.05)
-    monkeypatch.setattr("app.services.order_status.utc_now", lambda: clock.now + timedelta(hours=2))
+    clock.now += timedelta(hours=2)
     service = OrderStatusService()
     service.start()
     try:

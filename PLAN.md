@@ -89,3 +89,22 @@ No further dataset files are needed.
 **Bugs found and fixed.** Two failures in the first test run were faults in the tests, not the application. The migration tool had also left two check constraints out of migration 0002; they were added by hand, and a test now compares constraints with the models.
 
 **Outstanding.** With hours enforced, nothing can be ordered between 02:00 and 10:00 India time, which includes evaluator tests.
+
+---
+
+## Phase 3 report
+
+**Built.** The MCP server at `/mcp`, with all eight tools, bearer authentication and typed input and output schemas. The tools call the Phase 2 services directly.
+
+**Checks.** 253 of 253 tests pass, 34 of them new. The MCP tests run the official client against a real HTTP server, on both the 2025 and 2026 protocol versions. MCP Inspector then exercised all eight tools by hand.
+
+| Acceptance criterion | State |
+| --- | --- |
+| Official SDK, Streamable HTTP, `/mcp` | Met |
+| Eight tools with typed schemas | Met |
+| Bearer authentication, per-user access, revoked and expired tokens refused | Met |
+| Confirmation flow, including above ₹2,000 | Met |
+| MCP Inspector | Met |
+| At least one outside client | Met with Claude Code, connection only. Claude Desktop and Cursor not tested |
+
+**Outstanding.** An AI assistant has not yet completed an order through `/mcp`. Phase 4 does that with Genie.

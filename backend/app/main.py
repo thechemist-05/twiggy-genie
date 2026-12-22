@@ -13,37 +13,20 @@ from app.config import get_settings
 from app.db import get_engine
 from app.errors import DomainError, ErrorCode
 from app.logs import RequestLog, configure_logging
+from app.mcp_server.server import build_mcp_app, build_mcp_server
 from app.services.order_status import OrderStatusService
 
 log = logging.getLogger(__name__)
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    settings = get_settings()
-    configure_logging(settings.log_level)
-    service = OrderStatusService() if settings.order_status_enabled else None
-    if service:
-        service.start()
-    yield
-    if service:
-        service.stop()
-    get_engine().dispose()
-
-
-app = FastAPI(title="Twiggy Genie", version="0.2.0", lifespan=lifespan)
-app.add_middleware(RequestLog)
-app.include_router(router)
-
-
-@app.exception_handler(DomainError)
-async def on_domain_error(_: Request, exc: DomainError) -> JSONResponse:
+async def on_domain_error(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, DomainError)  # noqa: S101  (registered for this type only)
     headers = {"WWW-Authenticate": "Bearer"} if exc.http_status == 401 else None
     return JSONResponse(exc.body(), status_code=exc.http_status, headers=headers)
 
 
-@app.exception_handler(RequestValidationError)
-async def on_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+async def on_validation_error(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)  # noqa: S101  (registered for this type only)
     # The rejected input is left out, because it can contain a password.
     problems = [
         {"field": ".".join(str(part) for part in e["loc"][1:]), "problem": e["msg"]}
@@ -53,19 +36,50 @@ async def on_validation_error(_: Request, exc: RequestValidationError) -> JSONRe
     return JSONResponse(error.body(), status_code=error.http_status)
 
 
-@app.exception_handler(Exception)
 async def on_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
     log.error("unhandled error", exc_info=exc)
     body = {"error": {"code": "INTERNAL", "message": "Something went wrong.", "details": {}}}
     return JSONResponse(body, status_code=500)
 
 
-@app.get("/healthz", tags=["health"])
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/readyz", tags=["health"])
 def readyz(session: SessionDep) -> dict[str, str]:
     session.execute(text("SELECT 1"))
     return {"status": "ok"}
+
+
+def create_app() -> FastAPI:
+    # Built per application: an MCP session manager can be started only once.
+    mcp_server = build_mcp_server()
+    mcp_app = build_mcp_app(mcp_server)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        settings = get_settings()
+        configure_logging(settings.log_level)
+        service = OrderStatusService() if settings.order_status_enabled else None
+        if service:
+            service.start()
+        # A mounted application's own lifespan does not run, so it is started here.
+        async with mcp_server.session_manager.run():
+            yield
+        if service:
+            service.stop()
+        get_engine().dispose()
+
+    app = FastAPI(title="Twiggy Genie", version="0.3.0", lifespan=lifespan)
+    app.add_middleware(RequestLog)
+    app.add_exception_handler(DomainError, on_domain_error)
+    app.add_exception_handler(RequestValidationError, on_validation_error)
+    app.add_exception_handler(Exception, on_unexpected_error)
+    app.include_router(router)
+    app.get("/healthz", tags=["health"])(healthz)
+    app.get("/readyz", tags=["health"])(readyz)
+    app.mount("/", mcp_app, name="mcp")  # last, because it answers whatever is left; serves /mcp
+    return app
+
+
+app = create_app()

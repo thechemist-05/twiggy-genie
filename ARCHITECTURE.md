@@ -99,7 +99,7 @@ Dataset ids are the primary keys, because the official tests use them. Prices ar
 
 **Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed from PLACED and ACCEPTED only.
 
-## Placing an order *(services built; Genie and MCP in Phases 3 and 4)*
+## Placing an order *(built except Genie, Phase 4)*
 
 ```mermaid
 sequenceDiagram

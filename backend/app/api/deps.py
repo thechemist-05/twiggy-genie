@@ -9,7 +9,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.clock import utc_now
+from app import clock
 from app.db import transaction
 from app.errors import DomainError, ErrorCode
 from app.services.accounts import Principal, authenticate
@@ -23,7 +23,7 @@ def get_session() -> Iterator[Session]:
 
 
 def get_now() -> datetime:
-    return utc_now()
+    return clock.utc_now()
 
 
 # scope="function" commits before the response is sent, so a client never sees a success that a

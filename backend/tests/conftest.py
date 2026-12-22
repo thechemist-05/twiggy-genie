@@ -14,11 +14,11 @@ from sqlalchemy import Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from app import db
-from app.api.deps import get_now, limiter
+from app.api.deps import limiter
 from app.config import get_settings
 from app.domain.hours import IST
 from app.ingest.pipeline import Dataset, import_dataset, load_dataset
-from app.main import app
+from app.main import create_app
 from tests.helpers import Api
 
 BACKEND = Path(__file__).resolve().parent.parent
@@ -97,17 +97,17 @@ class Clock:
 
 
 @pytest.fixture
-def clock() -> Clock:
-    return Clock()
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    fake = Clock()
+    monkeypatch.setattr("app.clock.utc_now", lambda: fake.now.astimezone(UTC))
+    return fake
 
 
 @pytest.fixture
 def client(engine: Engine, clock: Clock) -> Iterator[TestClient]:
     limiter.reset()
-    app.dependency_overrides[get_now] = lambda: clock.now.astimezone(UTC)
-    with TestClient(app) as test_client:
+    with TestClient(create_app()) as test_client:
         yield test_client
-    app.dependency_overrides.clear()
 
 
 @pytest.fixture

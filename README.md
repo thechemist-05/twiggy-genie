@@ -8,14 +8,14 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | --- | --- | --- |
 | 1 | Architecture, schema, migrations, dataset import | **Complete** |
 | 2 | Authentication and commerce API | **Complete** |
-| 3 | MCP server | Not started |
+| 3 | MCP server | **Complete** |
 | 4 | Genie agent | Not started |
 | 5 | Security test suite | Not started |
 | 6 | Evaluation framework | Not started |
 | 7 | Web app, voice, Hinglish, tracking | Not started |
 | 8 | Deployment | Not started |
 
-The REST API works. `/mcp` does not exist yet; MCP_DOCUMENTATION.md is the contract for Phase 3.
+The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP Inspector, see [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md).
 
 ## Run it
 
@@ -50,7 +50,7 @@ curl -s localhost:8000/api/restaurants -G -H "Authorization: Bearer $TOKEN" \
 - [PLAN.md](PLAN.md): phases, rubric coverage, phase reports
 - [ARCHITECTURE.md](ARCHITECTURE.md): stack, diagrams, entity relationships, domain rules, risks
 - [API_DOCUMENTATION.md](API_DOCUMENTATION.md): REST contract
-- [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md): tool contracts
+- [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md): connecting clients, tools, errors
 - [SECURITY.md](SECURITY.md): threats and controls
 - [EVALUATION.md](EVALUATION.md): how the sample intents will be scored
 - [reports/IMPORT_REPORT.md](reports/IMPORT_REPORT.md): result of the last import
@@ -63,6 +63,7 @@ backend/
   app/repositories/ database queries
   app/services/    commerce rules, the only place they live
   app/api/         REST routes
+  app/mcp_server/  the eight MCP tools
   app/models/      SQLAlchemy models
   app/ingest/      dataset import
   migrations/      Alembic
@@ -71,4 +72,4 @@ data/raw/          the official dataset, unmodified
 reports/           generated import report
 ```
 
-Later phases add `backend/app/{mcp_server,agent}`, `evals/` and `frontend/`.
+Later phases add `backend/app/agent`, `evals/` and `frontend/`.

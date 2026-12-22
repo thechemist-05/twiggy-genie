@@ -6,7 +6,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.clock import utc_now
+from app import clock
 from app.config import get_settings
 from app.db import transaction
 from app.domain.order_state import NEXT
@@ -45,7 +45,7 @@ class OrderStatusService:
         while not self._stop.wait(interval):
             try:
                 with transaction() as session:
-                    steps = advance_due_orders(session, utc_now())
+                    steps = advance_due_orders(session, clock.utc_now())
                 if steps:
                     log.info("orders advanced", extra={"steps": steps})
             except Exception:
