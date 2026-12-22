@@ -54,11 +54,14 @@ export function GenieChat() {
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current) return;
-    arrived.current = true;
-    const [question, earlier] = [params.get("say"), params.get("c")];
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- acts once on how we got here
-    if (question) say(question);
-    else if (earlier) void open(earlier);
+    // Deferred, because in development React mounts everything twice and the first is discarded.
+    const timer = setTimeout(() => {
+      arrived.current = true;
+      const [question, earlier] = [params.get("say"), params.get("c")];
+      if (question) say(question);
+      else if (earlier) void open(earlier);
+    });
+    return () => clearTimeout(timer);
   }, [params, say, open]);
 
   const end = useRef<HTMLDivElement>(null);

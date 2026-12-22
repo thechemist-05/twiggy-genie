@@ -10,6 +10,7 @@ const headers = [
 const config: NextConfig = {
   output: process.env.STANDALONE === "true" ? "standalone" : undefined,
   poweredByHeader: false,
+  agentRules: false,
   compress: false, // compression would hold back streamed replies; the host's proxy can compress
   headers: async () => [{ source: "/:path*", headers }],
 };

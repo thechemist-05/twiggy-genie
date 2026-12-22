@@ -19,6 +19,18 @@ The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP
 
 ## Run it
 
+The shortest way, on Windows, macOS or Linux. It needs [Node.js](https://nodejs.org) 22 and either Python or [uv](https://docs.astral.sh/uv/). It brings its own PostgreSQL.
+
+```bash
+cd local
+npm install
+npm start                 # then open http://localhost:3000
+```
+
+For Genie, put `GEMINI_API_KEY=your-key` in a file named `.env` in the project folder first.
+
+### For development
+
 You need Python 3.13, [uv](https://docs.astral.sh/uv/) and PostgreSQL 16. The database role needs `CREATEDB` to run the tests.
 
 ```bash
