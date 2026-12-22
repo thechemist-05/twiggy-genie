@@ -33,9 +33,9 @@ class Settings(BaseSettings):
 
     # Genie
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     # Used in this order while the first is overloaded or over its limit. Comma-separated.
-    gemini_fallback_models: str = "gemini-3.6-flash,gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-3.8-flash,gemini-3.6-flash"
     # Where Genie reaches the MCP server. It connects over HTTP like any other client.
     internal_mcp_url: str = "http://127.0.0.1:8000/mcp"
     agent_max_steps: int = Field(default=8, gt=0)

@@ -89,12 +89,14 @@ class GeminiProvider:
         fallback_models: Sequence[str] = (),
         timeout_seconds: float = 60,
         first_reply_seconds: float = 10,
+        seed: int | None = None,
         http_client: Any = None,
     ) -> None:
         self.model = model
         self._models = (model, *fallback_models)
         self._resting_until: dict[str, float] = {}
         self._first_reply_seconds = first_reply_seconds
+        self._seed = seed
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
@@ -106,6 +108,7 @@ class GeminiProvider:
         self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
     ) -> AsyncIterator[str | ModelTurn]:
         config = types.GenerateContentConfig(
+            seed=self._seed,
             system_instruction=system,
             tools=[
                 types.Tool(

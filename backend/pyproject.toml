@@ -34,6 +34,7 @@ target-version = "py313"
 select = ["E", "F", "I", "UP", "B", "S", "SIM"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+"evals/*" = ["S608"]
 
 [tool.mypy]
 strict = true
