@@ -181,7 +181,9 @@ No further dataset files are needed.
 
 **Found and fixed.** The runner looped forever in one case after 45 conversations. It was fixed, and the run was continued instead of restarted. EVALUATION.md says how.
 
-**Outstanding.** When nothing matches, Genie can search until its step limit and then wrongly say that no restaurants are available. It can also say that a dish is not on the menu when it was withheld for an allergy. It treats "yes, place the order" as agreement to raise a budget, though it still asks before ordering. Fixing these changes Genie, so the evaluation must then run again.
+**Fixed after the run.** Genie wrongly said that no restaurants were available, denied that a withheld dish was on the menu, and took "yes, place the order" as agreement to raise a budget. A trial of the first fix showed that it could also raise a budget by itself when told to choose. Code now prevents that.
+
+**Outstanding.** The full evaluation must run again on the changed application.
 
 ---
 

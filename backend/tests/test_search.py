@@ -162,9 +162,34 @@ def test_an_empty_search_says_whether_other_limits_would_help(new_user: NewUser)
     )
     _, result = found(user, query="lobster thermidor")
     assert "at any price" in result["notes"][0]
-    veg = new_user(diet="veg")  # never hints at food the profile rules out
-    _, result = found(veg, query="butter chicken")
+    _, result = found(new_user(diet="veg"), query="butter chicken")
     assert "at any price" in result["notes"][0]
+
+
+def test_a_withheld_dish_is_not_passed_off_as_missing(new_user: NewUser) -> None:
+    user = new_user(diet="nonveg", allergens=["peanut"])
+    none, result = found(user, query="lemon rice", restaurant_id="R001")
+    assert none == set()
+    assert any(
+        n.startswith("On the menu, but this user cannot order it") and "contains peanut" in n
+        for n in result["notes"]
+    )
+    _, result = found(user, query="lobster thermidor")
+    assert not any("On the menu" in n for n in result["notes"])
+
+
+@pytest.mark.parametrize("filters", [{}, {"cuisine": "Dessert"}, {"query": "dessert"},
+                                     {"query": "gulab jamun", "cuisine": "Dessert"}])  # fmt: skip
+def test_a_price_nothing_meets_is_not_reported_as_everything_closed(
+    new_user: NewUser, filters: dict[str, str]
+) -> None:
+    user = new_user(diet="nonveg", city="Hyderabad")
+    cheapest = min(d["price"] for r in found(user, sort="price", limit=50)[1]["restaurants"]
+                   for d in r["dishes"])  # fmt: skip
+    _, result = found(user, max_price=cheapest - 1, **filters)
+    note = next(n for n in result["notes"] if "searched in Hyderabad are open now" in n)
+    assert "none has a suitable dish within the price" in note
+    assert f"₹{cheapest}" in note
 
 
 def test_an_empty_cuisine_search_points_to_other_restaurants(new_user: NewUser) -> None:

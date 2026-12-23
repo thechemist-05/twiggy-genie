@@ -101,6 +101,11 @@ def dish_view(dish: Dish) -> DishView:
     )
 
 
+def _priced(dishes: list[Dish]) -> str:
+    cheapest = min(dishes, key=lambda d: (d.price, d.id))
+    return f"{cheapest.name} for ₹{cheapest.price}"
+
+
 def _words(query: str | None) -> list[str]:
     """'Paneer Biryanis' -> ['paneer', 'biryani']."""
     found = re.findall(r"[^\W_]+", (query or "").lower())
@@ -177,6 +182,83 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
         if named:
             matched_on, dishes = "restaurant_name", matching(named, [])
 
+    def why_nothing() -> list[str]:
+        """What a caller needs to answer honestly instead of guessing or searching on."""
+        notes = []
+        open_here = candidates
+        if words and candidates:
+            wider = matching(candidates, words, any_price_or_spice=True)
+            if wider:
+                return [
+                    f"{len(wider)} suitable dishes match these words but not the price, spice or "
+                    f"time limits. The cheapest is ₹{min(d.price for d in wider)}."
+                ]
+            notes.append("No suitable dish at these restaurants matches these words at any price.")
+            notes += withheld(candidates)
+        if filters.cuisine:
+            everywhere = catalog.restaurants(session, city=city)
+            open_here = [r for r in everywhere if not closed(r, now)]
+            tried = {r.id for r in candidates}
+            others = {d.restaurant_id for d in matching(open_here, [])} - tried
+            if others:
+                notes.append(
+                    f"{len(candidates)} {filters.cuisine} restaurants are open in {city}, but none "
+                    f"has a dish that fits. {len(others)} restaurants with other cuisines do. "
+                    "Search without the cuisine to see them."
+                )
+                return notes
+        if filters.cuisine and not candidates:
+            notes.append(f"No {filters.cuisine} restaurant is open in {city}.")
+        if open_here and not matching(open_here, []):
+            suitable = matching(open_here, [], any_price_or_spice=True)
+            taking = sum(not closed(r, now) for r in open_here)
+            notes.append(
+                f"{taking} of the {len(open_here)} restaurants searched in {city} are open now, "
+                "but none has a suitable dish within the price and spice limits, so searching for "
+                "other words will not help. "
+                + (
+                    f"The cheapest suitable dish of any kind is {_priced(suitable)}."
+                    if suitable
+                    else "None has a suitable dish at any price."
+                )
+            )
+        return notes
+
+    def withheld(restaurants: list[Restaurant]) -> list[str]:
+        """Dishes the words name that exist but break the user's diet or allergies."""
+        found = catalog.dishes(
+            session,
+            restaurant_ids=[r.id for r in restaurants],
+            veg_types=list(VegType),
+            jain_only=False,
+            exclude_allergens=(),
+            require_known_allergens=False,
+            min_price=None,
+            max_price=None,
+            min_spice=None,
+            max_spice=None,
+            words=words,
+        )
+        reasons = dict.fromkeys(
+            " ".join(
+                c.message
+                for c in find_conflicts(
+                    name=d.name,
+                    veg_type=d.veg_type,
+                    jain_friendly=d.jain_friendly,
+                    dish_allergens=[a.allergen_code for a in d.allergens],
+                    allergens_known=d.allergens_known,
+                    diet=Diet.JAIN if filters.diet is Diet.JAIN else who.diet,
+                    avoid=avoid,
+                )
+            )
+            for d in found
+        )
+        named = [reason for reason in reasons if reason][:3]
+        if not named:
+            return []
+        return ["On the menu, but this user cannot order it: " + " ".join(named)]
+
     travel = {r.id: travel_minutes(distance_to(r, point)) for r in candidates}
     grouped: dict[str, list[MatchingDish]] = {}
     for dish in dishes:
@@ -219,6 +301,8 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
             f"The menu data does not label {', '.join(unlabelled)}. Dishes that cannot be shown "
             "to be free of it are left out."
         )
+    if not matches:
+        notes += why_nothing()
     left_out = [r for r in in_scope if r not in candidates]
     named_but_closed = [r for r in left_out if words and _name_has(r, words)]
     if not matches:
@@ -238,32 +322,6 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
                 if hours
                 else "."
             )
-        )
-    if filters.cuisine and not words and not matches:
-        # Without this a caller cannot tell "no such food here" from "nothing here at all".
-        everywhere = catalog.restaurants(
-            session, city=city, cuisine=None, restaurant_id=None, min_rating=None
-        )
-        others = {
-            d.restaurant_id
-            for d in matching([r for r in everywhere if not closed(r, now)], [])
-            if d.restaurant_id not in {r.id for r in candidates}
-        }
-        notes.insert(
-            0,
-            f"{len(candidates)} {filters.cuisine} restaurants are open in {city}, but none has a "
-            f"dish that fits. {len(others)} restaurants with other cuisines do. Search without "
-            "the cuisine to see them.",
-        )
-    if words and not matches and candidates:
-        # Tells a caller whether trying again with other limits could help.
-        wider = matching(candidates, words, any_price_or_spice=True)
-        notes.insert(
-            0,
-            f"{len(wider)} suitable dishes match these words but not the price, spice or time "
-            f"limits. The cheapest is ₹{min(d.price for d in wider)}."
-            if wider
-            else "No suitable dish at these restaurants matches these words at any price.",
         )
     return SearchResult(
         city=city,

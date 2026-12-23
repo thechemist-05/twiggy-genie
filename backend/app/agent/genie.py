@@ -20,7 +20,7 @@ from mcp.client.streamable_http import streamable_http_client
 from pydantic import ValidationError
 
 from app.agent import render
-from app.agent.approval import approves
+from app.agent.approval import approves, may_raise_limit
 from app.agent.language import is_hinglish
 from app.agent.prompt import build_prompt, compact
 from app.agent.provider import (
@@ -43,6 +43,12 @@ from app.services.accounts import Principal
 log = logging.getLogger(__name__)
 
 PLACE_ORDER = "place_order"
+ENOUGH_SEARCHES = 3
+STOP_SEARCHING = (
+    "Several searches found nothing, so do not search again now. If the user left the choice to "
+    "you and dishes_seen_in_this_chat has a dish within their limits, add and preview it. If not, "
+    "say what you could not find and offer the closest dish you have seen."
+)
 REMEMBER = ToolSpec(
     name="remember_constraints",
     description=(
@@ -118,6 +124,7 @@ class Genie:
         self._preview: dict[str, Any] | None = None
         self._cart: dict[str, Any] = {}
         self._hinglish = False
+        self._message = ""
 
     async def run(
         self,
@@ -128,6 +135,7 @@ class Genie:
         approve_message_id: int | None = None,
     ) -> TurnResult:
         """`approve_message_id` is set when the user pressed the button under a preview."""
+        self._message = message
         self._hinglish = is_hinglish(message)
         if len(message.split()) <= 2 and not self._hinglish:  # "Biryani" could be either
             earlier = [t.text for t in history if isinstance(t, UserTurn)]
@@ -203,6 +211,7 @@ class Genie:
         allowed = {t.name for t in tools}
         self._cart, _ = await self.commerce.call("view_cart", {})
         turns: list[Turn] = [*history, UserTurn(message)]
+        empty_searches = 0
         error = None
         try:
             for _ in range(self.max_steps):
@@ -216,6 +225,14 @@ class Genie:
                     else:
                         result, failed = _error("NO_SUCH_TOOL", "That tool does not exist."), True
                     shown = result if failed else compact(call.name, result)
+                    if (
+                        call.name == "search_restaurants"
+                        and not failed
+                        and not result["restaurants"]
+                    ):
+                        empty_searches += 1
+                        if empty_searches >= ENOUGH_SEARCHES:
+                            shown["notes"] = [*shown["notes"], STOP_SEARCHING]
                     results.append(ToolResult(call, shown))
                 turns += [reply, ToolTurn(tuple(results))]
             else:
@@ -385,8 +402,21 @@ class Genie:
         return _error(conflicts[0].code.value, " ".join(c.message for c in conflicts))
 
     def _remember(self, arguments: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        kept = self.state.constraints
         try:
-            self.state.remember(RememberInput.model_validate(arguments))
+            data = RememberInput.model_validate(arguments)
+            for name, limit, wanted in (
+                ("max_total", kept.max_total, data.max_total),
+                ("max_price_per_dish", kept.max_price_per_dish, data.max_price_per_dish),
+            ):
+                raised = name in data.clear or (wanted or 0) > (limit or 0)
+                if limit and raised and not may_raise_limit(self._message):
+                    message = (
+                        f"The user has not agreed to spend more than ₹{limit}. Keep that limit. "
+                        "Offer something within it, or ask whether to raise it and to what amount."
+                    )
+                    return _error("LIMIT_NOT_RAISED", message), True
+            self.state.remember(data)
         except ValidationError as exc:
             problems = "; ".join(
                 f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()

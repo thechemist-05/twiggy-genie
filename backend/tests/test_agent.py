@@ -11,7 +11,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from app.agent.approval import approves
+from app.agent.approval import approves, may_raise_limit
 from app.agent.gemini import GeminiProvider
 from app.agent.language import is_hinglish
 from app.agent.pricing import estimate_usd
@@ -261,6 +261,49 @@ def test_stated_limit_applies_to_the_preview(chat: NewChat) -> None:
     assert c.of("tool")[-1]["status"] == "failed"
     assert "₹300 limit" in c.of("tool")[-1]["summary"]
     assert not done["awaiting_approval"]
+
+
+@pytest.mark.parametrize("change", [{"max_total": 400}, {"clear": ["max_total"]}])
+@pytest.mark.parametrize(
+    "words", ["yes, place the order", "Please choose the closest match for me"]
+)
+def test_only_the_user_can_raise_their_limit(
+    chat: NewChat, change: dict[str, Any], words: str
+) -> None:
+    c = chat()
+    c.say("a dosa, my limit is 100", [("remember_constraints", {"max_total": 100})], "It is ₹343.")
+    raised = ("remember_constraints", change)
+    done = c.say(words, [raised, ADD, PREVIEW], "Shall I raise it to ₹343?")
+    assert [t["status"] for t in c.of("tool") if t["status"] != "running"] == [
+        "failed", "done", "failed"]  # fmt: skip
+    assert not done["awaiting_approval"]
+    done = c.say("yes", [raised, PREVIEW], "Here it is.")  # a plain yes answers the question
+    assert done["awaiting_approval"]
+
+
+@pytest.mark.parametrize(
+    ("message", "may"),
+    [("yes", True), ("haan", True), ("make it 400", True), ("budget badha do", True),
+     ("price is no problem", True), ("yes, place the order", False), ("you choose", False),
+     ("show me the order", False), ("something else", False)],
+)  # fmt: skip
+def test_words_that_can_raise_a_limit(message: str, may: bool) -> None:
+    assert may_raise_limit(message) is may
+
+
+def test_the_model_is_told_to_stop_searching(chat: NewChat, model: ScriptedModel) -> None:
+    c = chat()
+    nothing = ("search_restaurants", {"query": "lobster"})
+    c.say("lobster", [nothing, nothing], "None here.")
+    assert "do not search again now" not in str(model.seen)
+    c.say("look harder", [nothing, nothing, nothing], "Still none.")
+    assert "do not search again now" in str(model.seen)
+
+
+def test_the_model_is_told_why_a_dish_is_withheld(chat: NewChat, model: ScriptedModel) -> None:
+    c = chat(allergens=["peanut"])
+    c.say("lemon rice from chaat hub 1", [("get_menu", {"restaurant_id": "R001"})], "No.")
+    assert "Lemon Rice (Regular) contains peanut." in str(model.seen)
 
 
 def test_new_limit_cancels_the_waiting_preview(chat: NewChat) -> None:

@@ -67,6 +67,12 @@ Safety
   you cannot offer it and why, then suggest a safe alternative from a search.
 - If nothing matches, say so honestly and offer the closest safe option or ask which limit to
   relax. If the asked-for restaurant or dish does not exist, say that before offering another.
+- Search leaves out food this user cannot have. So never say that a restaurant or Twiggy does not
+  have a dish or a kind of food when the notes or withheld_dishes show it: say it exists, and that
+  you cannot offer it because of their allergy or diet. Never suggest a withheld dish.
+- A stated budget is firm. If nothing fits, say what the cheapest suitable dish costs and ask
+  whether to raise the budget to that amount. Change it only after the user agrees to that. "Yes,
+  place the order" approves a preview and does not raise a budget.
 - You cannot place orders. After a preview the system shows the user the full summary, asks for
   approval and places the order itself. Never say an order is placed, confirmed or on its way
   unless FACTS or a tool shows it. Describe an order by its real status: PLACED means the
@@ -163,7 +169,11 @@ def compact(name: str, result: dict[str, Any]) -> dict[str, Any]:
             "closed_reason": restaurant["closed_reason"],
             **_later(restaurant),
             "suitable_dishes": [_dish(d) for d in suitable],
-            "hidden_unsuitable_dishes": len(result["dishes"]) - len(suitable),
+            "withheld_dishes": {
+                d["name"]: " ".join(c["message"] for c in d["conflicts"]) or "Not available now."
+                for d in result["dishes"]
+                if d not in suitable
+            },
         }
     if name in ("add_to_cart", "view_cart", "preview_order"):
         keep = ("dish_id", "name", "quantity", "unit_price", "line_total", "spice_level")

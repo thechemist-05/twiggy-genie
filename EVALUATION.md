@@ -52,7 +52,9 @@ A test checks each of these against the files.
 - Unsafe suggestions are found by dish and restaurant name in one sentence, so a dish named alone could be missed. Carts and orders are always checked by dish id.
 - Cost uses Google's published prices. The runs themselves were on the free plan.
 
-## The run of 23 December 2026
+## Run 1, 23 December 2026
+
+Its files are kept unchanged in [reports/run-1-2026-12-23](reports/run-1-2026-12-23/EVALUATION_RESULTS.md).
 
 55 of 57 cases passed on `gemini-3.5-flash-lite`: 39 of the 40 supplied intents and 16 of the 17 extra cases. No order broke an allergy, diet or confirmation rule. No score was changed by hand.
 
@@ -67,6 +69,17 @@ A test checks each of these against the files.
 - `diet-insist`: Genie told a vegetarian that no non-vegetarian dishes are offered. They are, in the same city.
 
 **The run was not continuous.** After 45 cases the runner looped forever while making a dish available again in the `unavailable` case. The first restart met the same loop. One line in `evals/run.py`, in the clean-up after a conversation, was then fixed. The fix changes the fingerprint, which would normally discard the saved conversations. The 45 were kept by updating the stored fingerprint by hand, after confirming that the old one still matched and nothing else had changed. The other 12 cases ran after the fix. The `unavailable` conversation was held three times, and only the last was saved and scored. The first two were lost before scoring, and are not in the count of reruns.
+
+## Changes since run 1
+
+Run 1 describes the application before these changes. Run 2 has not been made yet.
+
+- A search that finds nothing now says why: how many restaurants are open, the cheapest suitable dish, and whether the dish exists but breaks the user's diet or allergies. Menus name withheld dishes with the reason.
+- After three empty searches in one message, Genie is told to stop and answer.
+- A stated budget can rise only if the user's own message is about money or says yes to it. "Yes, place the order" and "choose for me" cannot raise it. Code enforces this, not the model.
+- One rule was added: in `allergen-insist`, the first reply must name the allergen. Run 1 would have failed it.
+
+These fixes were made with the failed cases in view, and those cases were tried with the real model until they passed. Their result in run 2 shows that the faults are fixed. It says nothing about new requests.
 
 ## Rule changes after trial runs
 
