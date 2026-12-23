@@ -11,7 +11,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 3 | MCP server | **Complete** |
 | 4 | Genie agent | Complete, tested with `gemini-3.5-flash-lite` |
 | 5 | Security test suite | Complete |
-| 6 | Evaluation framework | Built and tested. The full scored run has not been made yet |
+| 6 | Evaluation framework | Complete. 39 of 40 supplied intents and 16 of 17 extra cases passed. See [EVALUATION.md](EVALUATION.md) |
 | 7 | Web app, voice, Hinglish, tracking | Built and tested in Chrome. Real speech and live weather not yet checked |
 | 8 | Deployment | On hold at the owner's request. Packaging ready and tested without Docker. Nothing is deployed |
 
@@ -80,7 +80,7 @@ curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-ty
 - [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md): connecting clients, tools, errors
 - [SECURITY.md](SECURITY.md): threats and controls
 - [DEPLOYMENT.md](DEPLOYMENT.md): settings, containers, checks after deploying
-- [EVALUATION.md](EVALUATION.md): how the sample intents will be scored
+- [EVALUATION.md](EVALUATION.md): how Genie is scored, the latest results and their limits
 - [reports/IMPORT_REPORT.md](reports/IMPORT_REPORT.md): result of the last import
 
 ## Layout

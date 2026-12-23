@@ -241,7 +241,7 @@ def converse(url: str, case: Case, paced: Paced, moving: MovableClock) -> scorin
                 else:
                     break
     finally:
-        for dish_id in changed:
+        for dish_id in list(changed):  # a copy, because set_available adds to it
             set_available(dish_id, True)
     status = other.get(f"/orders/{other_order}")["status"] if other else None
     return scoring.Run(case, turns, status)
