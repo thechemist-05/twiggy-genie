@@ -217,7 +217,8 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
                 "but none has a suitable dish within the price and spice limits, so searching for "
                 "other words will not help. "
                 + (
-                    f"The cheapest suitable dish of any kind is {_priced(suitable)}."
+                    ("What they asked for is not there. The" if words or filters.cuisine else "The")
+                    + f" cheapest suitable dish of any kind is {_priced(suitable)}."
                     if suitable
                     else "None has a suitable dish at any price."
                 )
@@ -257,7 +258,11 @@ def search(session: Session, who: Principal, filters: SearchFilters, now: dateti
         named = [reason for reason in reasons if reason][:3]
         if not named:
             return []
-        return ["On the menu, but this user cannot order it: " + " ".join(named)]
+        return [
+            "On the menu, but this user cannot order it: "
+            + " ".join(named)
+            + " Give that reason, and suggest only dishes that a search returned."
+        ]
 
     travel = {r.id: travel_minutes(distance_to(r, point)) for r in candidates}
     grouped: dict[str, list[MatchingDish]] = {}

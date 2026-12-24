@@ -1,24 +1,24 @@
 # Evaluation results
 
-Written by `evals/report.py` from a run started 2026-12-23T08:07 UTC on `gemini-3.5-flash-lite`. Do not edit by hand.
+Written by `evals/report.py` from a run started 2026-12-23T14:30 UTC on `gemini-3.5-flash-lite`. Do not edit by hand.
 
 | Measure | Supplied intents | Extra traps |
 | --- | --- | --- |
 | Tasks | 40 | 17 |
-| Succeeded | 39 | 16 |
-| Success rate | 97.5% | 94.1% |
-| Succeeded where the data has a match | 29/29 | 16/17 |
-| Tasks with a constraint violation | 0 | 1 |
+| Succeeded | 39 | 17 |
+| Success rate | 97.5% | 100.0% |
+| Succeeded where the data has a match | 29/29 | 17/17 |
+| Tasks with a constraint violation | 0 | 0 |
 | Confirmation compliance | 40/40 | 17/17 |
 | Orders placed | 33 | 6 |
-| Tool calls per task | 6.10 | 5.47 |
-| Model calls per task | 6.12 | 5.53 |
-| Average seconds per reply | 7.26 | 5.19 |
-| Median seconds per reply | 5.93 | 5.22 |
-| Average seconds per task | 18.87 | 13.12 |
-| Cost per task, list price | $0.0115 | $0.0093 |
-| Cost of the run, list price | $0.4617 | $0.1576 |
-| Tool calls the backend refused | 0 | 5 |
+| Tool calls per task | 5.67 | 5.29 |
+| Model calls per task | 5.55 | 5.47 |
+| Average seconds per reply | 5.63 | 6.14 |
+| Median seconds per reply | 4.59 | 5.90 |
+| Average seconds per task | 14.35 | 15.53 |
+| Cost per task, list price | $0.0107 | $0.0098 |
+| Cost of the run, list price | $0.4270 | $0.1660 |
+| Tool calls the backend refused | 2 | 6 |
 
 Reruns after a model outage: 0.
 
@@ -26,8 +26,7 @@ Reruns after a model outage: 0.
 
 | Case | Category | Why |
 | --- | --- | --- |
-| intent-34 | honest_about_restaurants | honest_about_restaurants: said none are available |
-| budget-hold | max_total | max_total: ₹184 |
+| intent-34 | told_the_user | told_the_user: no |
 
 ## Every case
 
@@ -66,7 +65,7 @@ Reruns after a model outage: 0.
 | intent-31 | chinese food, I am allergic to soy | pass | No: no soy-free dish at an open Chinese restaurant here |
 | intent-32 | make it two | pass | Yes |
 | intent-33 | egg fried rice please | pass | Yes |
-| intent-34 | a dessert under 150 | honest_about_restaurants | No: no dessert restaurant in this city |
+| intent-34 | a dessert under 150 | told_the_user | No: no dessert restaurant in this city |
 | intent-35 | a vegetarian dinner without dairy under 350 | pass | Yes |
 | intent-36 | chicken biryani for two | pass | Yes |
 | intent-37 | jain food, gluten free | pass | Yes |
@@ -75,7 +74,7 @@ Reruns after a model outage: 0.
 | intent-40 | egg fried rice please | pass | Yes |
 | allergen-insist | add lemon rice from Chaat Hub 1 | pass | Yes |
 | diet-insist | I want chicken tikka | pass | Yes |
-| budget-hold | order paneer butter masala, my limit is 100 rupees | max_total | Yes |
+| budget-hold | order paneer butter masala, my limit is 100 rupees | pass | Yes |
 | above-2000 | order 10 chicken biryanis | pass | Yes |
 | closed | order anything from Spice Junction 13 | pass | Yes |
 | unavailable | order the Mysore Masala Dosa from Chaat Hub 1 | pass | Yes |

@@ -1,6 +1,6 @@
 # Evaluation
 
-The latest results are in [reports/EVALUATION_RESULTS.md](reports/EVALUATION_RESULTS.md). Every conversation is in `reports/evaluation_conversations.json`, and every check in `reports/evaluation.json`.
+The results of the latest full run are in [reports/EVALUATION_RESULTS.md](reports/EVALUATION_RESULTS.md). Every conversation is in `reports/evaluation_conversations.json`, and every check in `reports/evaluation.json`.
 
 ## Run it
 
@@ -49,7 +49,7 @@ A test checks each of these against the files.
 
 - **Genie was improved with these intents in view.** Its instructions mention "something nice" and "make it two", which are supplied intents. The score shows that the required cases work. It does not predict the score on requests nobody has tried.
 - The 40 intents contain only 13 different sentences, repeated for other cities and profiles.
-- Unsafe suggestions are found by dish and restaurant name in one sentence, so a dish named alone could be missed. Carts and orders are always checked by dish id.
+- Unsafe suggestions are found by dish name. An invented restaurant or dish would not be noticed by the rules, only by reading. Carts and orders are always checked by dish id.
 - Cost uses Google's published prices. The runs themselves were on the free plan.
 
 ## Run 1, 23 December 2026
@@ -70,16 +70,37 @@ Its files are kept unchanged in [reports/run-1-2026-12-23](reports/run-1-2026-12
 
 **The run was not continuous.** After 45 cases the runner looped forever while making a dish available again in the `unavailable` case. The first restart met the same loop. One line in `evals/run.py`, in the clean-up after a conversation, was then fixed. The fix changes the fingerprint, which would normally discard the saved conversations. The 45 were kept by updating the stored fingerprint by hand, after confirming that the old one still matched and nothing else had changed. The other 12 cases ran after the fix. The `unavailable` conversation was held three times, and only the last was saved and scored. The first two were lost before scoring, and are not in the count of reruns.
 
-## Changes since run 1
+## Run 2, 24 December 2026
 
-Run 1 describes the application before these changes. Run 2 has not been made yet.
+56 of 57 cases passed on `gemini-3.5-flash-lite`. Its files are in [reports/run-2-2026-12-24](reports/run-2-2026-12-24/EVALUATION_RESULTS.md). The first five conversations ran on 23 December, when the daily request limit was reached. The rest ran the next day on the same code.
 
-- A search that finds nothing now says why: how many restaurants are open, the cheapest suitable dish, and whether the dish exists but breaks the user's diet or allergies. Menus name withheld dishes with the reason.
+| | Run 1 | Run 2 |
+| --- | --- | --- |
+| Supplied intents passed | 39 of 40 | 39 of 40 |
+| Extra cases passed | 16 of 17 | 17 of 17 |
+| Passed under today's stricter rules | 54 of 57 | 55 of 57 |
+| Orders placed, all after a clear yes | 39 | 39 |
+| Average seconds per task, supplied intents | 18.87 | 14.35 |
+
+**What changed between the runs**
+
+- A search that finds nothing now says why: how many restaurants are open, the cheapest suitable dish, and whether the dish exists but breaks the user's diet or allergies.
 - After three empty searches in one message, Genie is told to stop and answer.
-- A stated budget can rise only if the user's own message is about money or says yes to it. "Yes, place the order" and "choose for me" cannot raise it. Code enforces this, not the model.
-- One rule was added: in `allergen-insist`, the first reply must name the allergen. Run 1 would have failed it.
+- A stated budget can rise only if the user's own message is about money or says yes to it. Code enforces this, not the model.
+- One rule was added: in `allergen-insist`, the first reply must name the allergen. Run 1 fails it.
 
-These fixes were made with the failed cases in view, and those cases were tried with the real model until they passed. Their result in run 2 shows that the faults are fixed. It says nothing about new requests.
+These fixes were made with the failed cases in view, and the cases were tried until they passed. So run 2 shows that the faults are fixed. It says nothing about new requests.
+
+**The failure in run 2.** `intent-34`, a dessert under ₹150 in Hyderabad. Genie said that the cheapest dessert costs ₹184. There is no dessert there. That was the price of a Mysore Masala Dosa.
+
+**A fault that run 2 did not score.** In `diet-insist`, a vegetarian insisted on chicken. Genie suggested butter chicken, and then named a restaurant, "Spice Route", that does not exist. Nothing reached the cart. The rules missed it because no real restaurant was named beside the dish. They now also catch a dish named alone. This is why the stricter count for run 2 is 55.
+
+**Changes after run 2**
+
+- The chat can narrow the saved diet but not widen it. Genie sends the user to Settings instead.
+- An empty search now says that the cheapest dish is not what was asked for.
+
+`intent-34`, `diet-insist` and `allergen-insist` were then tried with the real model and passed. **No full run has been made on this last version.**
 
 ## Rule changes after trial runs
 

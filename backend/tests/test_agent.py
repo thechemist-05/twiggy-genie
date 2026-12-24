@@ -291,6 +291,20 @@ def test_words_that_can_raise_a_limit(message: str, may: bool) -> None:
     assert may_raise_limit(message) is may
 
 
+@pytest.mark.parametrize(
+    ("own", "asked", "kept"),
+    [("veg", "nonveg", False), ("eggetarian", "nonveg", False), ("jain", "veg", False),
+     ("nonveg", "veg", True), ("veg", "jain", True), ("veg", "veg", True)],
+)  # fmt: skip
+def test_chat_can_narrow_a_diet_but_not_widen_it(
+    chat: NewChat, model: ScriptedModel, own: str, asked: str, kept: bool
+) -> None:
+    c = chat(diet=own)
+    c.say("I eat this today", [("remember_constraints", {"diet": asked})], "Noted.")
+    assert c.of("tool")[-1]["status"] == ("done" if kept else "failed")
+    assert (f"saved diet is {own}" in str(model.seen)) is not kept
+
+
 def test_the_model_is_told_to_stop_searching(chat: NewChat, model: ScriptedModel) -> None:
     c = chat()
     nothing = ("search_restaurants", {"query": "lobster"})

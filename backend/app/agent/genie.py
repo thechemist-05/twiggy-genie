@@ -36,8 +36,8 @@ from app.agent.provider import (
     UserTurn,
 )
 from app.agent.state import AgentState, KnownDish, PendingOrder, RememberInput
-from app.domain.enums import VegType
-from app.domain.suitability import find_conflicts
+from app.domain.enums import Diet, VegType
+from app.domain.suitability import DIET_ALLOWS, find_conflicts
 from app.services.accounts import Principal
 
 log = logging.getLogger(__name__)
@@ -405,6 +405,18 @@ class Genie:
         kept = self.state.constraints
         try:
             data = RememberInput.model_validate(arguments)
+            own = self.who.diet
+            looser = data.diet and (
+                not DIET_ALLOWS[data.diet] <= DIET_ALLOWS[own]
+                or (own is Diet.JAIN and data.diet is not Diet.JAIN)
+            )
+            if looser:
+                message = (
+                    f"This user's saved diet is {own.value}, and only they can change it, in "
+                    "Settings. Until then no other food can be offered or ordered. Say so, and "
+                    "suggest only dishes that a search returned."
+                )
+                return _error("DIET_NOT_CHANGED", message), True
             for name, limit, wanted in (
                 ("max_total", kept.max_total, data.max_total),
                 ("max_price_per_dish", kept.max_price_per_dish, data.max_price_per_dish),

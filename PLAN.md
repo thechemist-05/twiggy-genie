@@ -177,13 +177,15 @@ No further dataset files are needed.
 | --- | --- |
 | All 40 intents run | Met |
 | JSON and readable reports, generated | Met |
-| Failures reported as they are | Met. Two failures, both explained in EVALUATION.md |
+| Failures reported as they are | Met. Two failures in run 1 and one in run 2, all explained in EVALUATION.md |
 
 **Found and fixed.** The runner looped forever in one case after 45 conversations. It was fixed, and the run was continued instead of restarted. EVALUATION.md says how.
 
 **Fixed after the run.** Genie wrongly said that no restaurants were available, denied that a withheld dish was on the menu, and took "yes, place the order" as agreement to raise a budget. A trial of the first fix showed that it could also raise a budget by itself when told to choose. Code now prevents that.
 
-**Outstanding.** The full evaluation must run again on the changed application.
+**Run 2, 2026-12-24.** 39 of 40 supplied intents and 17 of 17 extra cases passed. Reading it found a fault the rules had missed: Genie suggested butter chicken to a vegetarian and named a restaurant that does not exist. Nothing reached the cart. That and the remaining failure were fixed, the rules made stricter, and the affected cases tried again with success. EVALUATION.md compares both runs.
+
+**Outstanding.** No full run has been made on the version after those last fixes.
 
 ---
 
@@ -203,7 +205,7 @@ No further dataset files are needed.
 | --- | --- |
 | Responsive pages for every listed area | Met |
 | Cart the same in chat, on pages and in the backend | Met |
-| Streaming chat with history, tool activity, confirmation, errors | Met with the scripted model. Not yet run in the browser with Gemini |
+| Streaming chat with history, tool activity, confirmation, errors | Met. On 2026-12-24 an order was also placed and tracked in Chrome with `gemini-3.5-flash-lite` |
 | Live tracking with times | Met |
 | Usual orders: private, editable, never invented | Met |
 | Hinglish | Met in Phase 4 with the real model |
