@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import secrets
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -58,6 +59,7 @@ from app.services import (
     catalog,
     kitchen,
     memory,
+    order_status,
     orders,
     preorders,
     suggestions,
@@ -316,7 +318,17 @@ def kitchen_queue(session: SessionDep, now: Now, token: BearerToken) -> KitchenQ
     return kitchen.queue(session, kitchen.authenticate(session, token), now)
 
 
+@router.get("/internal/advance-orders", include_in_schema=False)
+def advance_orders(token: BearerToken) -> dict[str, int]:
+    """For the host's scheduler, where no thread moves the orders."""
+    secret = get_settings().cron_secret
+    if not secret or not secrets.compare_digest(token.encode(), secret.get_secret_value().encode()):
+        raise DomainError(ErrorCode.UNAUTHENTICATED, "This address is for the scheduler only.")
+    return {"steps": order_status.run_pass()}
+
+
 def _read_order(user: accounts.Principal, order_id: uuid.UUID) -> OrderView:
+    order_status.catch_up()
     with transaction() as session:
         return orders.track_order(session, user, order_id, clock.utc_now())
 

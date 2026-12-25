@@ -41,3 +41,6 @@ select = ["E", "F", "I", "UP", "B", "S", "SIM"]
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
+
+[tool.vercel.scripts]
+build = "sh vercel-build.sh"

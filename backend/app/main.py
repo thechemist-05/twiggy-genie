@@ -18,7 +18,7 @@ from app.errors import DomainError, ErrorCode
 from app.logs import RequestLog, configure_logging
 from app.mcp_server.server import build_mcp_app, build_mcp_server
 from app.services.chat import ChatService
-from app.services.order_status import OrderStatusService
+from app.services.order_status import CatchUpMiddleware, OrderStatusService
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +78,8 @@ def create_app(provider: Provider | None = None) -> FastAPI:
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         settings = get_settings()
         configure_logging(settings.log_level)
-        service = OrderStatusService() if settings.order_status_enabled else None
+        always_on = settings.order_status_enabled and not settings.order_status_on_request
+        service = OrderStatusService() if always_on else None
         if service:
             service.start()
         # A mounted application's own lifespan does not run, so it is started here.
@@ -91,6 +92,8 @@ def create_app(provider: Provider | None = None) -> FastAPI:
 
     app = FastAPI(title="Twiggy Genie", version="0.4.0", lifespan=lifespan)
     app.state.chat = chat
+    if get_settings().order_status_on_request:
+        app.add_middleware(CatchUpMiddleware)
     app.add_middleware(BodyLimit)
     app.add_middleware(RequestLog)  # added last, so it is outermost and sees every reply
     app.add_exception_handler(DomainError, on_domain_error)

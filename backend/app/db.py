@@ -10,7 +10,11 @@ from app.config import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True, pool_size=10)
+    url = get_settings().database_url
+    # A pooler in front of the database may give each transaction another connection, where a
+    # statement prepared earlier does not exist.
+    options = {"prepare_threshold": None} if "-pooler." in url else {}
+    return create_engine(url, pool_pre_ping=True, pool_size=10, connect_args=options)
 
 
 @contextmanager

@@ -100,7 +100,7 @@ Dataset ids are the primary keys, because the official tests use them. Prices ar
 
 **Above ₹2,000**. The first `place_order` returns a second confirmation id instead of an order. Only the second id places it.
 
-**Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. Cancellation is allowed until cooking starts: from SCHEDULED, PLACED and ACCEPTED.
+**Order lifecycle**. PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Steps fall due 1 minute, 2 minutes, the preparation time and the quoted ETA after placement. A background thread claims due orders with `FOR UPDATE SKIP LOCKED`. On a host that stops the server between requests (`ORDER_STATUS_ON_REQUEST=true`), the same step runs before each request and whenever the host's scheduler calls `/api/internal/advance-orders`. Cancellation is allowed until cooking starts: from SCHEDULED, PLACED and ACCEPTED.
 
 ## Pre-orders
 

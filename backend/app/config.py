@@ -38,6 +38,10 @@ class Settings(BaseSettings):
 
     # Order-status service. A scale of 1 follows the quoted delivery time.
     order_status_enabled: bool = True
+    # For hosts that stop the server between requests: due orders move at each request instead of on
+    # a thread, and the host's scheduler calls /api/internal/advance-orders with this secret.
+    order_status_on_request: bool = False
+    cron_secret: SecretStr | None = None
     order_status_interval_seconds: float = Field(default=2, gt=0)
     order_time_scale: float = Field(default=1, gt=0)
 

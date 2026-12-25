@@ -1,17 +1,21 @@
 import threading
+import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 
 from app.config import get_settings
 from app.db import transaction
 from app.errors import DomainError
-from app.services import accounts, carts, orders
+from app.main import create_app
+from app.services import accounts, carts, order_status, orders
 from app.services.order_status import OrderStatusService, advance_due_orders
 from tests.conftest import Clock
 from tests.helpers import Api
@@ -311,6 +315,54 @@ def test_a_late_run_catches_up(new_user: NewUser, clock: Clock) -> None:
     order = user.place(ready(user))
     advance(clock.now + timedelta(hours=3))
     assert user.ok("GET", f"/orders/{order['order_id']}")["status"] == "DELIVERED"
+
+
+@pytest.fixture
+def on_request(engine: Engine, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
+    """The application as on a host that stops it between requests: no thread moves orders."""
+    monkeypatch.setattr(get_settings(), "order_status_enabled", True)
+    monkeypatch.setattr(get_settings(), "order_status_on_request", True)
+    monkeypatch.setattr(get_settings(), "order_status_interval_seconds", 0.001)
+    monkeypatch.setattr(get_settings(), "cron_secret", SecretStr("scheduler-secret"))
+    with TestClient(create_app()) as client:
+        assert not [t for t in threading.enumerate() if t.name == "order-status"]
+        body = {"diet": "nonveg", "city": "Bengaluru"}
+        yield Api(client, client.post("/api/eval/token", json=body).json()["token"])
+
+
+def test_a_request_moves_orders_where_no_thread_runs(on_request: Api, clock: Clock) -> None:
+    order = on_request.place(ready(on_request))
+    clock.now += timedelta(hours=3)
+    listed = on_request.ok("GET", "/orders")
+    assert [o["status"] for o in listed if o["order_id"] == order["order_id"]] == ["DELIVERED"]
+
+
+def test_the_scheduler_moves_orders_nobody_looks_at(
+    on_request: Api, clock: Clock, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order = on_request.place(ready(on_request))
+    clock.now += timedelta(hours=3)
+    # From here only the scheduler's own call may move orders.
+    monkeypatch.setattr(get_settings(), "order_status_interval_seconds", 3600)
+    monkeypatch.setattr(order_status.catch_up, "_next", time.monotonic() + 3600)
+    path = "/api/internal/advance-orders"
+
+    def status() -> Any:
+        with engine.connect() as conn:
+            query = text("SELECT status FROM orders WHERE id = :id")
+            return conn.scalar(query, {"id": order["order_id"]})
+
+    for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": "Bearer "}):
+        assert on_request.client.get(path, headers=headers).status_code == 401
+    assert status() == "PLACED"
+    headers = {"Authorization": "Bearer scheduler-secret"}
+    assert on_request.client.get(path, headers=headers).json()["steps"] >= 1
+    assert status() == "DELIVERED"
+
+
+def test_the_scheduler_address_is_closed_without_a_secret(client: TestClient) -> None:
+    reply = client.get("/api/internal/advance-orders", headers={"Authorization": "Bearer "})
+    assert reply.status_code == 401
 
 
 def test_background_service_moves_orders(
