@@ -29,6 +29,8 @@ Keep the secrets in the host's secret store. `.env.example` lists the optional s
 
 ## Vercel
 
+Live since 2026-12-26: web app https://twiggy-genie-sage-psi.vercel.app, backend and MCP https://twiggy-genie-api-eosin.vercel.app (`/mcp`).
+
 Two Vercel projects, made from this one folder: `backend` and `frontend` are their root directories. The database is Neon PostgreSQL. Each project reads its own `vercel.json`. The backend's build runs `vercel-build.sh`, which migrates the database and imports the dataset.
 
 Backend settings, besides the ones above:
@@ -40,6 +42,10 @@ Backend settings, besides the ones above:
 | `INTERNAL_MCP_URL` | The backend's public address with `/mcp` at the end |
 | `PREORDER_GRACE_MINUTES` | `45`. See below |
 | `TRUSTED_PROXIES` | `1` |
+
+Set each project's function region to `sin1`, beside the database, in the project's settings (`resourceConfig.functionDefaultRegions`): the `regions` line in `vercel.json` was not applied to the first deployment, and every database step then crossed the world. A Neon plan and region are chosen when it is added: `vercel integration add neon --meta region=sin1 --meta auth=false --billing-plan free_v3 -e production`.
+
+Deploy from the repository root, linked to one project at a time: `vercel link --project twiggy-genie-api`, then `vercel deploy --prod`, and the same for `twiggy-genie`.
 
 What differs from an always-on server:
 

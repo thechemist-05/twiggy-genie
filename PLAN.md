@@ -42,7 +42,7 @@ Rules are enforced as each phase is built. Phase 5 attacks them and does not add
 ## Needed from the owner
 
 - Before Phase 4: an LLM API key, supplied as an environment variable and never committed.
-- Before Phase 8: a hosting account, and approval to create the public repository.
+- Before the source is published: approval to create the public repository.
 
 No further dataset files are needed.
 
@@ -210,8 +210,20 @@ No further dataset files are needed.
 | Usual orders: private, editable, never invented | Met |
 | Hinglish | Met in Phase 4 with the real model |
 | Voice | Built. Tests use a stand-in for the browser's recogniser. **Not verified with a real microphone** |
-| Weather suggestions | Built. Tests use fixed replies. The live service was called once and refused, because the build machine's shared address had used up its daily limit; no weather was shown, as intended. **A live success is not verified yet** |
+| Weather suggestions | Met. Live weather from Open-Meteo was shown on the deployed backend on 2026-12-26 |
 
 **Found and fixed.** The first full browser run had seven failures. All were faults in the tests, such as a clock shared between them.
 
 **Outstanding.** Only Chrome was tested. Speech recognition support differs by browser, and typing is the fallback. Open-Meteo's free service is for non-commercial use, so a commercial launch needs its paid plan.
+
+---
+
+## Phase 8 report
+
+**Built.** The web app, backend and MCP server are live on Vercel, with a Neon PostgreSQL database, since 2026-12-26. Vercel stops the backend between requests, so orders now also move before each request and when Vercel's scheduler calls a protected address every 15 minutes. Addresses and steps are in DEPLOYMENT.md.
+
+**Checks.** The full backend suite passed with the change, including new tests for both ways of moving orders and for the scheduler's secret. On the live site, in Chrome: account creation, sign-out and sign-in, session protection, search and filters, blocked allergen dishes, and a pre-order placed through Genie with the real model. Over the live API: eight MCP tools listed with a token, refused without one, and an order followed from PLACED to ACCEPTED on its stream.
+
+**Found and fixed.** The functions first ran in Washington with the database in Singapore, and a cart took over two seconds. They now run beside the database, and the same request takes about 0.4 seconds.
+
+**Outstanding.** The public repository waits for the owner's approval. Rate limits are counted per running copy of the backend. The free plan is for non-commercial use, and its monthly allowance and Gemini's 500 free requests a day are shared by all visitors. A pre-order that nobody watches can reach the restaurant up to about 30 minutes late. Accounts made by the live checks remain in the database.

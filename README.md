@@ -13,7 +13,7 @@ Food ordering in plain language, from the Genie web app or from any MCP client. 
 | 5 | Security test suite | Complete |
 | 6 | Evaluation framework | Complete. Run 2: 39 of 40 supplied intents and 17 of 17 extra cases passed. Two faults found in it were fixed afterwards. See [EVALUATION.md](EVALUATION.md) |
 | 7 | Web app, voice, Hinglish, tracking | Built and tested in Chrome. Real speech and live weather not yet checked |
-| 8 | Deployment | In progress on Vercel. The backend is reworked for it and builds with its tool. Nothing is live yet |
+| 8 | Deployment | Live on Vercel since 2026-12-26: https://twiggy-genie-sage-psi.vercel.app. See DEPLOYMENT.md |
 
 The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP Inspector, see [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md).
 
