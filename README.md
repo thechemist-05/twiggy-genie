@@ -1,21 +1,57 @@
 # Twiggy Genie
 
-Food ordering in plain language, from the Genie web app or from any MCP client. One commerce backend serves both. Dietary, allergen, budget and confirmation rules are enforced in that backend, not in a prompt.
+Order food by saying what you feel like, in English or Hinglish. Genie searches restaurants, fills the cart, shows a full preview, and orders only after you say yes.
 
-## Status
+**[Open the live site](https://twiggy-genie-sage-psi.vercel.app)** · [Connect an MCP client](MCP_DOCUMENTATION.md) · [REST API](API_DOCUMENTATION.md) · [How it was evaluated](EVALUATION.md)
 
-| Phase | Scope | State |
+![The home page suggests a dish for the time of day](docs/images/home.png)
+
+## What it does
+
+- **Genie, the chat assistant.** Understands requests such as "kuch spicy under 300", remembers what you said earlier in the chat, and shows each step as it works.
+- **Diet, allergy and budget rules that hold.** They are enforced in the backend, not in a prompt, so no wording can talk Genie past them.
+- **Nothing ordered by accident.** Every order needs a preview and an explicit yes. A changed cart or price voids the preview, and orders above ₹2,000 are confirmed twice.
+- **Live tracking.** The order page updates by itself, from placed to delivered.
+- **Pre-orders.** A closed restaurant takes orders for later, up to seven days ahead.
+- **Order memory, weather-aware suggestions and voice input.**
+- **An MCP server.** Claude, Cursor or any other MCP client can search, preview, order and track with the same rules, through eight tools.
+
+| Genie prepares an order | The order, live | On a phone |
 | --- | --- | --- |
-| 1 | Architecture, schema, migrations, dataset import | **Complete** |
-| 2 | Authentication and commerce API | **Complete** |
-| 3 | MCP server | **Complete** |
-| 4 | Genie agent | Complete, tested with `gemini-3.5-flash-lite` |
-| 5 | Security test suite | Complete |
-| 6 | Evaluation framework | Complete. Run 2: 39 of 40 supplied intents and 17 of 17 extra cases passed. Two faults found in it were fixed afterwards. See [EVALUATION.md](EVALUATION.md) |
-| 7 | Web app, voice, Hinglish, tracking | Built and tested in Chrome. Real speech with a microphone not yet checked |
-| 8 | Deployment | Live on Vercel since 2026-12-26: https://twiggy-genie-sage-psi.vercel.app. See DEPLOYMENT.md |
+| ![Genie showing an order preview and asking for approval](docs/images/genie.png) | ![An order accepted by the restaurant](docs/images/tracking.png) | <img src="docs/images/phone.png" alt="A restaurant menu on a phone" width="220"> |
 
-The REST API and the MCP server at `/mcp` work. To connect Claude, Cursor or MCP Inspector, see [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md).
+## How it works
+
+```mermaid
+flowchart LR
+  Web[Web app<br/>Next.js] -->|REST, live streams| API[REST API<br/>FastAPI]
+  Client[Claude, Cursor or<br/>another MCP client] -->|HTTP + token| MCP["/mcp<br/>8 tools"]
+  API --> Genie[Genie agent] -->|as an MCP client, with the user's token| MCP
+  Genie --> LLM[Gemini]
+  API --> Rules[Commerce services<br/>every rule lives here]
+  MCP --> Rules --> DB[(PostgreSQL)]
+```
+
+Genie has no private way in. It uses the same MCP tools as any outside client, with the signed-in user's own token.
+
+| Part | Built with |
+| --- | --- |
+| Web app | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| Backend | Python 3.13, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Agent and tools | Google Gemini, the official MCP Python SDK |
+| Data | PostgreSQL |
+| Hosting | Vercel and Neon |
+| Tests | pytest against real PostgreSQL, Playwright in Chrome |
+
+## Results
+
+In the latest full evaluation, with `gemini-3.5-flash-lite`, Genie passed 39 of the 40 supplied requests and 17 of 17 extra cases. Two faults found by reading that run were fixed afterwards, and no full run has been made since. [EVALUATION.md](EVALUATION.md) has both runs, the method and its limits.
+
+## Good to know
+
+- The 120 restaurants and 3,000 dishes come from a supplied dataset. Orders are not sent to real restaurants, and no payment is taken.
+- The live site shares Gemini's free allowance of 500 requests a day among all visitors. When it runs out, Genie pauses until the next day, and ordering without Genie still works.
+- Voice input depends on the browser's speech recognition. It has been tested with a stand-in, not yet with a real microphone.
 
 ## Run it
 
@@ -50,7 +86,7 @@ Or, without Python installed: `docker compose up --build`, which migrates, seeds
 
 `make seed` can be repeated safely. It exits with status 1 if any record was rejected, after saving the valid ones.
 
-## Try it
+## Try the API
 
 ```bash
 TOKEN=$(curl -s localhost:8000/api/eval/token -H 'content-type: application/json' \
@@ -74,14 +110,14 @@ curl -N localhost:8000/api/chat -H "Authorization: Bearer $TOKEN" -H 'content-ty
 
 ## Documents
 
-- [PLAN.md](PLAN.md): phases, rubric coverage, phase reports
 - [ARCHITECTURE.md](ARCHITECTURE.md): stack, diagrams, entity relationships, domain rules, risks
-- [API_DOCUMENTATION.md](API_DOCUMENTATION.md): REST contract
+- [API_DOCUMENTATION.md](API_DOCUMENTATION.md): the REST contract
 - [MCP_DOCUMENTATION.md](MCP_DOCUMENTATION.md): connecting clients, tools, errors
 - [SECURITY.md](SECURITY.md): threats and controls
-- [DEPLOYMENT.md](DEPLOYMENT.md): settings, containers, checks after deploying
-- [EVALUATION.md](EVALUATION.md): how Genie is scored, the latest results and their limits
-- [reports/IMPORT_REPORT.md](reports/IMPORT_REPORT.md): result of the last import
+- [EVALUATION.md](EVALUATION.md): how Genie is scored, the results and their limits
+- [DEPLOYMENT.md](DEPLOYMENT.md): settings, Vercel, containers, checks after deploying
+- [PLAN.md](PLAN.md): phases, requirements coverage and phase reports
+- [reports/IMPORT_REPORT.md](reports/IMPORT_REPORT.md): result of the last dataset import
 
 ## Layout
 
@@ -103,6 +139,8 @@ frontend/
   components/      what the pages are made of
   lib/             API client, cart state, chat stream, voice
   tests/           browser tests, desktop and phone sizes
-data/raw/          the official dataset, unmodified
-reports/           generated import report
+local/             one-command runner with its own PostgreSQL
+data/raw/          the supplied dataset, unmodified
+docs/images/       screenshots of the live site
+reports/           import report and evaluation results
 ```

@@ -19,7 +19,7 @@ A food-ordering product with one commerce backend and two ways in: the Genie web
 
 Rules are enforced as each phase is built. Phase 5 attacks them and does not add them late.
 
-## Rubric coverage
+## Requirements coverage
 
 | Area | Points | Phases | Evidence |
 | --- | ---: | --- | --- |
@@ -42,7 +42,6 @@ Rules are enforced as each phase is built. Phase 5 attacks them and does not add
 ## Needed from the owner
 
 - Before Phase 4: an LLM API key, supplied as an environment variable and never committed.
-- Before the source is published: approval to create the public repository.
 
 No further dataset files are needed.
 
@@ -226,4 +225,4 @@ No further dataset files are needed.
 
 **Found and fixed.** The functions first ran in Washington with the database in Singapore, and a cart took over two seconds. They now run beside the database, and the same request takes about 0.4 seconds.
 
-**Outstanding.** The public repository waits for the owner's approval. Rate limits are counted per running copy of the backend. The free plan is for non-commercial use, and its monthly allowance and Gemini's 500 free requests a day are shared by all visitors. A pre-order that nobody watches can reach the restaurant up to about 30 minutes late. Accounts made by the live checks remain in the database.
+**Outstanding.** Rate limits are counted per running copy of the backend. The free plan is for non-commercial use, and its monthly allowance and Gemini's 500 free requests a day are shared by all visitors. A pre-order that nobody watches can reach the restaurant up to about 30 minutes late. One checked on 2026-12-27 went out 4 minutes late, moved by the scheduler alone. Accounts made by the live checks remain in the database.
